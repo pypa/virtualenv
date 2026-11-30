@@ -73,11 +73,18 @@ def make_app_data(folder: str | None, *, read_only: bool, env: Mapping[str, str]
         return ReadOnlyAppData(folder)
 
     if not _prepare_app_data_folder(folder, private):
-        return TempAppData()
+        return _unusable_app_data(folder, explicit=explicit)
 
     if os.path.isdir(folder) and os.access(folder, os.W_OK):
         return AppDataDiskFolder(folder, private=private)
     _LOGGER.debug("app data folder %s is not a writable directory", folder)
+    return _unusable_app_data(folder, explicit=explicit)
+
+
+def _unusable_app_data(folder: str, *, explicit: bool) -> AppData:
+    if explicit:
+        msg: Final[str] = f"app data folder {folder!r} is not writable"
+        raise ArgumentTypeError(msg)
     return TempAppData()
 
 
@@ -104,9 +111,10 @@ def _prepare_app_data_folder(folder: str, private: bool) -> bool:
             return False
     except OSError as exception:
         _LOGGER.info("could not prepare app data folder %s due to %r", folder, exception)
+        return False
     else:
         _LOGGER.debug("created app data folder %s", folder)
-    return True
+        return True
 
 
 def _prepare_permissions(folder: str) -> bool:

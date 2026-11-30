@@ -191,6 +191,26 @@ def test_app_data_that_is_a_file_is_rejected(
     ) == (2, True, True, False)
 
 
+_TEST_APP_DATA_NOT_WRITABLE_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"argument --app-data: app data folder '.*' is not writable\n\Z"
+)
+
+
+def test_uncreatable_app_data_is_rejected(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    blocker: Final[Path] = tmp_path / "blocker"
+    blocker.write_text("", encoding="utf-8")
+    cache: Final[Path] = blocker / "cache"
+
+    with pytest.raises(SystemExit) as context:
+        session_via_cli(["--app-data", str(cache), str(tmp_path / "env")])
+
+    assert (
+        context.value.code,
+        bool(_TEST_APP_DATA_NOT_WRITABLE_PATTERN.search(capsys.readouterr().err)),
+        (tmp_path / "env").exists(),
+    ) == (2, True, False)
+
+
 def _on_command_line(_: pytest.MonkeyPatch, folder: Path) -> list[str]:
     return ["--app-data", str(folder)]
 
