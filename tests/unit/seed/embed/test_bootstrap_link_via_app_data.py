@@ -1268,6 +1268,27 @@ def test_seed_reports_wheel_lookup_failure(
     assert "lookup offline" in caplog.text
 
 
+@pytest.mark.usefixtures("temp_app_data")
+def test_seed_reports_missing_wheel_without_lookup_failure(
+    tmp_path: Path, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    # get_wheel returns None without raising when no wheel can be acquired, e.g. --pip embed on a Python with no
+    # embedded wheel; that must fail like any other lookup failure, not crash later on None.version_tuple
+    mocker.patch(
+        "virtualenv.seed.embed.via_app_data.via_app_data.get_wheel",
+        return_value=None,
+        autospec=True,
+    )
+
+    with pytest.raises(RuntimeError, match="seed failed due to failing to download wheels pip"):
+        cli_run(
+            [str(tmp_path / "env"), "--pip", "embed", "--no-setuptools", "--no-periodic-update"],
+            setup_logging=False,
+        )
+
+    assert "could not get wheel for distribution pip" in caplog.text
+
+
 _DISK_FULL: Final[OSError] = OSError(errno.ENOSPC, "No space left on device")
 
 
