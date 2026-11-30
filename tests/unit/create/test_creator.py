@@ -304,6 +304,15 @@ def test_os_path_sep_not_allowed(tmp_path, capsys) -> None:
     assert msg in err, err
 
 
+def _non_success_exit_code(capsys, target):
+    with pytest.raises(SystemExit) as context:
+        run_with_catch(args=[target])
+    assert context.value.code != 0
+    out, err = capsys.readouterr()
+    assert "SystemExit: " in out
+    return err
+
+
 def test_destination_that_cannot_be_checked_is_a_usage_error(tmp_path: Path, mocker: MockerFixture) -> None:
     target: Final[Path] = tmp_path / "env"
     mocker.patch(
@@ -313,15 +322,6 @@ def test_destination_that_cannot_be_checked_is_a_usage_error(tmp_path: Path, moc
     )
     with pytest.raises(ArgumentTypeError, match=r"cannot be used \(File name too long\)"):
         Creator.validate_dest(str(target))
-
-
-def _non_success_exit_code(capsys, target):
-    with pytest.raises(SystemExit) as context:
-        run_with_catch(args=[target])
-    assert context.value.code != 0
-    out, err = capsys.readouterr()
-    assert "SystemExit: " in out
-    return err
 
 
 def test_resolved_destination_rejects_path_separator(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
