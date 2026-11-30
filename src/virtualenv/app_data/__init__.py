@@ -81,13 +81,6 @@ def make_app_data(folder: str | None, *, read_only: bool, env: Mapping[str, str]
     return _unusable_app_data(folder, explicit=explicit)
 
 
-def _unusable_app_data(folder: str, *, explicit: bool) -> AppData:
-    if explicit:
-        msg: Final[str] = f"app data folder {folder!r} is not writable"
-        raise ArgumentTypeError(msg)
-    return TempAppData()
-
-
 def _app_data_for_non_directory(folder: str, *, explicit: bool, read_only: bool) -> AppData | None:
     # a file in the way would only fail much later, while seeding, with a message about downloading wheels
     if os.path.isdir(folder) or not os.path.exists(folder):
@@ -139,6 +132,13 @@ def _prepare_permissions(folder: str) -> bool:
             S_IMODE(info.st_mode) & ~loose,
         )
     return True
+
+
+def _unusable_app_data(folder: str, *, explicit: bool) -> AppData:
+    if explicit:
+        msg: Final[str] = f"app data folder {folder!r} is not writable"
+        raise ArgumentTypeError(msg)
+    return TempAppData()
 
 
 __all__ = [
