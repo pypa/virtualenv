@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import copy
 import difflib
+import errno
 import gc
 import json
 import logging
@@ -301,6 +302,17 @@ def test_os_path_sep_not_allowed(tmp_path, capsys) -> None:
         f" as this would break the activation scripts"
     )
     assert msg in err, err
+
+
+def test_destination_that_cannot_be_checked_is_a_usage_error(tmp_path: Path, mocker: MockerFixture) -> None:
+    target: Final[Path] = tmp_path / "env"
+    mocker.patch(
+        "pathlib.Path.exists",
+        autospec=True,
+        side_effect=OSError(errno.ENAMETOOLONG, "File name too long"),
+    )
+    with pytest.raises(ArgumentTypeError, match=r"cannot be used \(File name too long\)"):
+        Creator.validate_dest(str(target))
 
 
 def _non_success_exit_code(capsys, target):

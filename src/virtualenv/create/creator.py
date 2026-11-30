@@ -274,7 +274,15 @@ class Creator(ABC):
             raise ArgumentTypeError(msg)
         cls._check_codec(raw_value)
         value = Path(raw_value)
-        if value.exists() and not value.is_dir():
+        try:
+            exists = value.exists()
+        except OSError as exception:
+            # the check itself can fail, e.g. ENAMETOOLONG for a component over the file system limit or EACCES for a
+            # parent the user may not search: report it like the other bad destinations below instead of letting the
+            # raw OSError look like an internal error
+            msg = f"the destination {value} cannot be used ({exception.strerror or exception})"
+            raise ArgumentTypeError(msg) from exception
+        if exists and not value.is_dir():
             msg = f"the destination {value} already exists and is not a directory"
             raise ArgumentTypeError(msg)
         dest = Path(os.path.abspath(str(value))).resolve()  # on Windows absolute does not imply resolve so use both
