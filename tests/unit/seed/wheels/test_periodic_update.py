@@ -17,7 +17,7 @@ from itertools import zip_longest
 from pathlib import Path
 from shutil import copy2, copytree, ignore_patterns
 from textwrap import dedent, indent
-from threading import Event, Thread
+from threading import Event, Thread, current_thread
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 from urllib.error import URLError
@@ -27,6 +27,7 @@ import pytest
 
 from virtualenv import cli_run
 from virtualenv.app_data import AppDataDiskFolder, ReadOnlyAppData, TempAppData
+from virtualenv.app_data.via_disk_folder import JSONStoreDisk
 from virtualenv.info import ROOT
 from virtualenv.seed.wheels import Wheel
 from virtualenv.seed.wheels.embed import BUNDLE_SUPPORT, get_embed_wheel
@@ -509,6 +510,180 @@ def test_add_wheel_to_update_log_keeps_one_entry(
     assert any("already present" in message for message in caplog.messages)
 
 
+def _start_periodic_update(app_data: AppDataDiskFolder, for_py_version: str) -> None:
+    periodic_update("pip", None, for_py_version, None, [], app_data, True, {})
+
+
+def _finish_periodic_update(app_data: AppDataDiskFolder, for_py_version: str) -> None:
+    do_update("pip", for_py_version, None, app_data, [], True, {})
+
+
+def _record_second_wheel(app_data: AppDataDiskFolder, for_py_version: str) -> None:
+    add_wheel_to_update_log(Wheel(Path("pip-2-py3-none-any.whl")), for_py_version, app_data)
+
+
+@pytest.mark.parametrize(
+    ("update", "expected"),
+    [
+        pytest.param(_start_periodic_update, ["pip-1-py3-none-any.whl"], id="start-update"),
+        pytest.param(_finish_periodic_update, ["pip-1-py3-none-any.whl"], id="finish-update"),
+        pytest.param(_record_second_wheel, ["pip-1-py3-none-any.whl", "pip-2-py3-none-any.whl"], id="record-wheel"),
+    ],
+)
+def test_update_log_keeps_wheel_recorded_by_another_run(
+    app_data: AppDataDiskFolder,
+    for_py_version: str,
+    mocker: MockerFixture,
+    update: Callable[[AppDataDiskFolder, str], None],
+    expected: list[str],
+) -> None:
+    mocker.patch("virtualenv.seed.wheels.periodic_update.trigger_update", autospec=True)
+    mocker.patch("virtualenv.seed.wheels.acquire.download_wheel", autospec=True, return_value=None)
+    locked, write = JSONStoreDisk.locked, JSONStoreDisk.write
+    lock_holders: Final[list[Thread]] = []
+    other_run_stopped: Final[Event] = Event()
+
+    def record_wheel() -> None:
+        add_wheel_to_update_log(Wheel(Path("pip-1-py3-none-any.whl")), for_py_version, app_data)
+        other_run_stopped.set()
+
+    other_run: Final[Thread] = Thread(target=record_wheel, daemon=True)
+
+    @contextmanager
+    def track_lock(store: JSONStoreDisk) -> Generator[None, None, None]:
+        if lock_holders:
+            # the other run has to wait for this one
+            other_run_stopped.set()
+        with locked(store):
+            lock_holders.append(current_thread())
+            try:
+                yield
+            finally:
+                lock_holders.clear()
+
+    def write_after_other_run(
+        store: JSONStoreDisk, content: dict[str, str | bool | list[dict[str, str | None]] | None]
+    ) -> None:
+        # between the read and the write, let the other run finish or wait for the lock
+        if current_thread() is not other_run:
+            other_run.start()
+            assert other_run_stopped.wait(30)
+        write(store, content)
+
+    mocker.patch.object(JSONStoreDisk, "locked", track_lock)
+    mocker.patch.object(JSONStoreDisk, "write", write_after_other_run)
+
+    update(app_data, for_py_version)
+    other_run.join(30)
+
+    versions: Final[list[NewVersion]] = UpdateLog.from_app_data(app_data, "pip", for_py_version).versions
+    assert (other_run.is_alive(), sorted(version.filename for version in versions)) == (False, expected)
+
+
+@pytest.mark.parametrize(
+    ("other_run", "expected"),
+    [
+        pytest.param(_start_periodic_update, [], id="started-update"),
+        pytest.param(_record_second_wheel, ["pip-2-py3-none-any.whl"], id="recorded-wheel"),
+    ],
+)
+def test_periodic_update_follows_change_by_another_run(
+    app_data: AppDataDiskFolder,
+    for_py_version: str,
+    mocker: MockerFixture,
+    other_run: Callable[[AppDataDiskFolder, str], None],
+    expected: list[str],
+) -> None:
+    trigger_update_: Final[MockType] = mocker.patch(
+        "virtualenv.seed.wheels.periodic_update.trigger_update", autospec=True
+    )
+    read = JSONStoreDisk.read
+
+    def read_before_other_run(store: JSONStoreDisk) -> dict[str, str | bool | list[dict[str, str | None]] | None]:
+        content = read(store)
+        # the other run changes the log once this one has seen that an update is due
+        mocker.patch.object(JSONStoreDisk, "read", read)
+        other_run(app_data, for_py_version)
+        return content
+
+    mocker.patch.object(JSONStoreDisk, "read", read_before_other_run)
+
+    _start_periodic_update(app_data, for_py_version)
+
+    versions: Final[list[NewVersion]] = UpdateLog.from_app_data(app_data, "pip", for_py_version).versions
+    assert (trigger_update_.call_count, [version.filename for version in versions]) == (1, expected)
+
+
+@pytest.mark.usefixtures("periodic_update_clock")
+def test_periodic_update_not_due_needs_no_lock(
+    app_data: AppDataDiskFolder, for_py_version: str, mocker: MockerFixture
+) -> None:
+    app_data.embed_update_log("pip", for_py_version).write(UpdateLog(_UP_NOW, _UP_NOW, [], True).to_dict())
+    # a user who may only read the folder cannot create its lock file
+    mocker.patch.object(JSONStoreDisk, "locked", autospec=True, side_effect=PermissionError(13, "denied"))
+    wheel: Final[Wheel | None] = get_embed_wheel("pip", for_py_version)
+
+    assert periodic_update("pip", None, for_py_version, wheel, [], app_data, True, {}) == wheel
+
+
+def test_periodic_update_starts_update_without_lock(
+    app_data: AppDataDiskFolder, for_py_version: str, mocker: MockerFixture
+) -> None:
+    # an inline update records its result while this run waits for it
+    trigger_update_: Final[MockType] = mocker.patch(
+        "virtualenv.seed.wheels.periodic_update.trigger_update",
+        autospec=True,
+        side_effect=lambda *_args, **_kwargs: _in_another_run(lambda: _record_second_wheel(app_data, for_py_version)),
+    )
+
+    _start_periodic_update(app_data, for_py_version)
+
+    versions: Final[list[NewVersion]] = UpdateLog.from_app_data(app_data, "pip", for_py_version).versions
+    assert (trigger_update_.call_count, [version.filename for version in versions]) == (1, ["pip-2-py3-none-any.whl"])
+
+
+def _in_another_run(action: Callable[[], None]) -> None:
+    # a thread has to wait for the lock like another process, while this one could take it again
+    other_run: Final[Thread] = Thread(target=action, daemon=True)
+    other_run.start()
+    other_run.join(30)
+    assert not other_run.is_alive()
+
+
+@pytest.mark.parametrize(
+    ("recorded", "expected"),
+    [
+        pytest.param(
+            f"{'b' * 64}/pip-2-py3-none-any.whl",
+            [f"{'a' * 64}/pip-1-py3-none-any.whl", f"{'b' * 64}/pip-2-py3-none-any.whl"],
+            id="another-wheel",
+        ),
+        pytest.param(
+            f"{'b' * 64}/pip-1-py3-none-any.whl", [f"{'b' * 64}/pip-1-py3-none-any.whl"], id="rebuild-of-logged-wheel"
+        ),
+    ],
+)
+def test_do_update_keeps_wheel_recorded_during_download(
+    app_data: AppDataDiskFolder, for_py_version: str, mocker: MockerFixture, recorded: str, expected: list[str]
+) -> None:
+    env: Final[dict[str, str]] = {"PIP_INDEX_URL": "https://packages.example/simple"}
+    private: Final[AppData] = app_data.for_wheel_index(env)
+    logged: Final[NewVersion] = NewVersion(f"{'a' * 64}/pip-1-py3-none-any.whl", _UP_NOW, None, "periodic")
+    private.embed_update_log("pip", for_py_version).write(UpdateLog(None, None, [logged], True).to_dict())
+    wheel: Final[Wheel] = Wheel(Path(recorded), cache_name=recorded)
+    mocker.patch(
+        "virtualenv.seed.wheels.acquire.download_wheel",
+        autospec=True,
+        side_effect=lambda **_kwargs: _in_another_run(lambda: add_wheel_to_update_log(wheel, for_py_version, private)),
+    )
+
+    do_update("pip", for_py_version, None, app_data, [], True, env)
+
+    assert [
+        version.filename for version in UpdateLog.from_app_data(private, "pip", for_py_version).versions
+    ] == expected
+
+
 def test_do_update_drops_malformed_log(
     malformed_app_data: AppDataDiskFolder,
     for_py_version: str,
@@ -772,7 +947,7 @@ def test_do_update_first(tmp_path, mocker, time_freeze) -> None:
     ]
     assert versions == expected
 
-    assert read_dict.call_count == 1
+    assert read_dict.call_count == 2
     assert write.call_count == 1
     wrote_json = write.call_args[0][1]
     assert wrote_json == {
@@ -813,7 +988,7 @@ def test_do_update_skip_already_done(tmp_path, mocker, time_freeze) -> None:
     versions = do_update("pip", "3.9", str(wheel.path), str(app_data_outer), [str(extra)], False)
 
     assert download_wheel.call_count == 1
-    assert read_dict.call_count == 1
+    assert read_dict.call_count == 2
     assert not url_o.call_count
     assert versions == []
 
@@ -1059,7 +1234,7 @@ def test_download_stop_with_embed(tmp_path, mocker, time_freeze) -> None:
     assert download_wheel.call_count == 3
     assert url_o.call_count == 1
 
-    assert read_dict.call_count == 1
+    assert read_dict.call_count == 2
     assert write.call_count == 1
 
 
@@ -1100,7 +1275,7 @@ def test_download_manual_stop_after_one_download(tmp_path, mocker, time_freeze) 
 
     assert download_wheel.call_count == 1
     assert url_o.call_count == 1
-    assert read_dict.call_count == 1
+    assert read_dict.call_count == 2
     assert write.call_count == 1
 
 
@@ -1127,7 +1302,7 @@ def test_download_manual_ignores_pre_release(tmp_path, mocker, time_freeze) -> N
 
     assert download_wheel.call_count == 1
     assert url_o.call_count == 1
-    assert read_dict.call_count == 1
+    assert read_dict.call_count == 2
     assert write.call_count == 1
     wrote_json = write.call_args[0][1]
     assert wrote_json["versions"] == [
@@ -1168,7 +1343,7 @@ def test_download_periodic_stop_at_first_usable(tmp_path, mocker, time_freeze) -
 
     assert download_wheel.call_count == 2
     assert release_date.call_count == 2
-    assert read_dict.call_count == 1
+    assert read_dict.call_count == 2
     assert write.call_count == 1
 
 
@@ -1208,7 +1383,7 @@ def test_download_periodic_stop_at_first_usable_with_previous_minor(tmp_path, mo
 
     assert download_wheel.call_count == 2
     assert release_date.call_count == 2
-    assert read_dict.call_count == 1
+    assert read_dict.call_count == 2
     assert write.call_count == 1
     wrote_json = write.call_args[0][1]
     assert wrote_json["versions"] == [
