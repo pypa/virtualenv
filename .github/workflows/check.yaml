@@ -76,7 +76,7 @@ jobs:
         run: |
           git fetch --force --tags https://github.com/pypa/virtualenv.git
       - name: 🐍 Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           version: latest-known
           enable-cache: true
@@ -98,7 +98,7 @@ jobs:
               fi
           - name: 🐍 Setup Python for test ${{ matrix.py }}
             if: ${{ !startsWith(matrix.py, 'brew@') && matrix.py != 'rp' }}
-            uses: astral-sh/setup-uv@v10.3.3
+            uses: astral-sh/setup-uv@v10.4.0
             with:
               version: latest-known
               enable-cache: false
@@ -304,7 +304,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🐍 Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           version: latest-known
           python-version: "3.15"
@@ -367,7 +367,7 @@ jobs:
         run: |
           git fetch --force --tags https://github.com/pypa/virtualenv.git
       - name: 🐍 Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           version: latest-known
           python-version: "3.15"
@@ -412,7 +412,7 @@ jobs:
           persist-credentials: false
       - name: 🛡️ Initialize CodeQL
         id: codeql
-        uses: github/codeql-action/init@v4.39.3
+        uses: github/codeql-action/init@v4.39.4
         with:
           languages: python
       - name: 🎨 Check query formatting
@@ -465,7 +465,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🐍 Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           version: latest-known
       - name: 🔍 Run the semgrep hooks

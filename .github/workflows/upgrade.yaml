@@ -18,7 +18,7 @@ jobs:
       patch-artifact-id: ${{ steps.upload-patch.outputs.artifact-id }}
     steps:
       - name: 🛡️ Block outbound traffic outside the allowlist
-        uses: step-security/harden-runner@v2.22.4
+        uses: step-security/harden-runner@v2.23.0
         with:
           egress-policy: block
           disable-sudo-and-containers: true
@@ -30,7 +30,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: 🐍 Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           version: latest-known
           python-version: "3.15"

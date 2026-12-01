@@ -13,7 +13,7 @@ jobs:
       contents: read # read the dependency graph diff between the base and head commits
     steps:
       - name: 🛡️ Review dependency changes
-        uses: actions/dependency-review-action@v5.0.0
+        uses: actions/dependency-review-action@v5.0.1
         with:
           # an advisory of any severity in any manifest blocks the change: runtime dependencies run on every install,
           # and the release tooling lock runs in jobs that hold publish and attestation permissions

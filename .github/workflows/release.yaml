@@ -20,7 +20,7 @@ jobs:
       contents: read # check out the tagged source
     steps:
       - name: 🛡️ Block outbound traffic outside the allowlist
-        uses: step-security/harden-runner@v2.22.4
+        uses: step-security/harden-runner@v2.23.0
         with:
           egress-policy: block
           disable-sudo-and-containers: true
@@ -35,7 +35,7 @@ jobs:
         id: locked-uv
         run: python3 tasks/locked_uv.py >>"$GITHUB_OUTPUT"
       - name: 🐍 Install the locked version of uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.15"
           version: ${{ steps.locked-uv.outputs.version }}
@@ -101,7 +101,7 @@ jobs:
       artifact-metadata: write
     steps:
       - name: 🛡️ Block outbound traffic outside the allowlist
-        uses: step-security/harden-runner@v2.22.4
+        uses: step-security/harden-runner@v2.23.0
         with:
           egress-policy: block
           disable-sudo-and-containers: true
@@ -189,7 +189,7 @@ jobs:
       id-token: write
     steps:
       - name: 🛡️ Block outbound traffic outside the allowlist
-        uses: step-security/harden-runner@v2.22.4
+        uses: step-security/harden-runner@v2.23.0
         with:
           egress-policy: block
           allowed-endpoints: >-
@@ -218,7 +218,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🐍 Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           version: latest-known
           python-version: "3.15"
@@ -292,7 +292,7 @@ jobs:
             --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
       - name: 🔑 Mint get-virtualenv app token
         id: app-token
-        uses: actions/create-github-app-token@v3.3.0
+        uses: actions/create-github-app-token@v3.4.0
         with:
           client-id: ${{ vars.GET_VIRTUALENV_APP_CLIENT_ID }}
           private-key: ${{ secrets.GET_VIRTUALENV_APP_PRIVATE_KEY }}
@@ -384,7 +384,7 @@ jobs:
       attestations: read # verify the zipapp provenance
     steps:
       - name: 🛡️ Block outbound traffic outside the allowlist
-        uses: step-security/harden-runner@v2.22.4
+        uses: step-security/harden-runner@v2.23.0
         with:
           egress-policy: block
           disable-sudo-and-containers: true
@@ -398,7 +398,7 @@ jobs:
         id: locked-uv
         run: python3 tasks/locked_uv.py >>"$GITHUB_OUTPUT"
       - name: 🐍 Install the locked version of uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.15"
           version: ${{ steps.locked-uv.outputs.version }}
