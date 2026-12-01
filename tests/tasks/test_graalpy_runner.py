@@ -143,7 +143,7 @@ def test_graalpy_compiles_shared_trees(
 ) -> None:
     run_shards([_PASS, _PASS])
     trees: Final[dict[str, None]] = dict.fromkeys(sysconfig.get_path(name) for name in ("stdlib", "purelib", "platlib"))
-    compileall.assert_called_once_with([sys.executable, "-m", "compileall", "-q", "-j0", *trees], check=True)
+    compileall.assert_called_once_with([sys.executable, "-m", "compileall", "-q", *trees], check=True)
 
 
 def test_graalpy_compiles_before_shards_start(
