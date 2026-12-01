@@ -745,6 +745,10 @@ lands in a project folder, one holding a ``pyproject.toml``, and that folder has
     the ``pyvenv.cfg`` there carries the ``virtualenv`` key. A redirect written by uv, ``venv`` or you stays, and so
     does one whose target is gone, since it may still resolve inside a container or on another machine.
 
+    virtualenv writes a folder name relative to the redirect, so it judges only a redirect of that shape. One holding an
+    absolute path, a drive, a network share such as ``\\host\share`` or a ``..`` component stays without being looked
+    up: on Windows, looking up a file on a network share signs in to that host.
+
 **The command line wins**
     ``--venv-redirect`` and ``--no-venv-redirect`` set one choice, and a flag on the command line beats the environment
     variable and the configuration file, so a single run can override a standing setting in either direction.
