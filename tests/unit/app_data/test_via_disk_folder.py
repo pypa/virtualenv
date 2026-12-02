@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import suppress
 from pathlib import Path
 from stat import S_IMODE
 from typing import TYPE_CHECKING, Final
@@ -66,10 +67,13 @@ def test_json_store_failed_write_keeps_old_content(
 @pytest.mark.skipif(IS_WIN, reason="Windows has no POSIX mode or group")
 def test_json_store_write_keeps_mode_and_group(store: JSONStoreDisk) -> None:
     # users sharing the folder must keep their access to the file, whatever the umask of the one writing it
-    created: Final[int] = store.file.stat().st_gid
-    # a new file gets the creator's group, so give the log another one of this user's groups if there is one
-    group: Final[int] = next((gid for gid in os.getgroups() if gid != created), created)
-    os.chown(store.file, -1, group)
+    # a new file gets the creator's group, so move the log to another of this user's groups where the system allows it
+    for gid in os.getgroups():
+        if gid != store.file.stat().st_gid:
+            with suppress(OSError):
+                os.chown(store.file, -1, gid)
+                break
+    group: Final[int] = store.file.stat().st_gid
     store.file.chmod(0o664)
     umask: Final[int] = os.umask(0o077)
     try:

@@ -294,10 +294,12 @@ class JSONStoreDisk(ContentStore, ABC):
                 # writing in place kept the group and mode of the file, which other users of a shared folder rely on
                 with suppress(FileNotFoundError):
                     info = os.stat(file)
-                    if info.st_gid != os.stat(temp).st_gid:
-                        with suppress(PermissionError):
+                    # only as far as the system allows, as a user namespace or filesystem refusing it should not fail
+                    with suppress(OSError):
+                        if info.st_gid != os.stat(temp).st_gid:
                             os.chown(temp, -1, info.st_gid)
-                    os.chmod(temp, S_IMODE(info.st_mode))
+                    with suppress(OSError):
+                        os.chmod(temp, S_IMODE(info.st_mode))
             # a folder the user may not write to already failed above, so wait longer for readers
             _retry_while_busy(lambda: os.replace(temp, file), retries=100)
         finally:
