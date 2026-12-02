@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, Final
 
 import pytest
 
+from virtualenv.create.pyenv_cfg import PyEnvCfg
+from virtualenv.info import fs_supports_symlink
 from virtualenv.run import cli_run
 from virtualenv.util.path import write_file
 
@@ -183,6 +185,43 @@ def test_venv_redirect_forced_moves_to_newest(redirect: Path, line_end: str) -> 
     _create(redirect.parent / "new", "--venv-redirect")
 
     assert redirect.read_text(encoding="utf-8") == "new\n"
+
+
+@pytest.mark.parametrize(
+    "spelling",
+    [
+        pytest.param("{old}", id="absolute"),
+        pytest.param("sub/old", id="nested"),
+        pytest.param("sub/../sub/old", id="parent-component"),
+        pytest.param("//host.invalid/share", id="unc-share"),
+        pytest.param("\\\\host.invalid\\share", id="unc-share-backslash"),
+        pytest.param("C:sub", id="drive-relative"),
+    ],
+)
+def test_venv_redirect_forced_keeps_target_outside_folder(redirect: Path, mocker: MockerFixture, spelling: str) -> None:
+    old = redirect.parent / "sub" / "old"
+    _create(old, "--venv-redirect")
+    target = spelling.format(old=old)
+    redirect.write_text(f"{target}\n", encoding="utf-8")
+    from_folder = mocker.spy(PyEnvCfg, "from_folder")
+
+    _create(redirect.parent / "new", "--venv-redirect")
+
+    looked_up = {call.args[0] for call in from_folder.call_args_list}
+    assert (redirect.read_text(encoding="utf-8"), redirect.parent / target in looked_up) == (f"{target}\n", False)
+
+
+@pytest.mark.skipif(not fs_supports_symlink(), reason="needs symlink support")
+def test_venv_redirect_forced_keeps_name_of_symlink(redirect: Path, mocker: MockerFixture) -> None:
+    _create(redirect.parent / "old", "--venv-redirect")
+    (redirect.parent / "link").symlink_to(redirect.parent / "old", target_is_directory=True)
+    redirect.write_text("link\n", encoding="utf-8")
+    from_folder = mocker.spy(PyEnvCfg, "from_folder")
+
+    _create(redirect.parent / "new", "--venv-redirect")
+
+    looked_up = {call.args[0] for call in from_folder.call_args_list}
+    assert (redirect.read_text(encoding="utf-8"), redirect.parent / "link" in looked_up) == ("link\n", False)
 
 
 @pytest.mark.parametrize(

@@ -118,8 +118,9 @@ Format rules virtualenv follows when it writes the file:
     - - ``.venv`` folder
       - Left alone, whether folder or symlink; virtualenv writes nothing when the destination itself is ``.venv``.
     - - Existing redirect
-      - Kept, unless you pass ``--venv-redirect`` and its target's ``pyvenv.cfg`` carries the ``virtualenv`` key; one
-        that another tool wrote, or that points at a missing folder, stays either way.
+      - Kept, unless you pass ``--venv-redirect``, it holds a single folder name that is not a symlink, and its target's
+        ``pyvenv.cfg`` carries the ``virtualenv`` key; one that another tool wrote, that holds a longer path, a drive, a
+        network share or ``..``, or that points at a missing folder, stays either way.
     - - Special file
       - A FIFO, socket or device named ``.venv`` is left alone, including with ``--venv-redirect``.
     - - Failure

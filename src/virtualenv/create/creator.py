@@ -23,7 +23,7 @@ from abc import ABC, abstractmethod
 from argparse import Action, ArgumentTypeError
 from ast import literal_eval
 from collections import OrderedDict
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Final, cast
 
 if TYPE_CHECKING:
@@ -443,7 +443,13 @@ class Creator(ABC):
         try:
             # Universal newlines already turned \r\n into \n.
             line: Final[str] = redirect.read_text(encoding="utf-8").removesuffix("\n")
-            return bool(line) and "virtualenv" in PyEnvCfg.from_folder(redirect.parent / line)
+            # virtualenv writes a single folder name next to the redirect. Judge anything else as foreign without
+            # following it, since looking up a path such as \\host\share on Windows signs in to that host.
+            target: Final[PureWindowsPath] = PureWindowsPath(line)
+            folder: Final[Path] = redirect.parent / line
+            if target.anchor or target.parts != (line,) or line == ".." or folder.is_symlink():
+                return False
+            return "virtualenv" in PyEnvCfg.from_folder(folder)
         except (OSError, ValueError):  # unreadable, so not a redirect virtualenv can claim
             return False
 
