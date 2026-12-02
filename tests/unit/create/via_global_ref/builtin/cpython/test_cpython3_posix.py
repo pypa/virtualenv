@@ -2,8 +2,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
 from virtualenv.create.via_global_ref.builtin.cpython.cpython3 import CPython3Posix
 from virtualenv.create.via_global_ref.builtin.ref import PathRefToDest, RefWhen
+from virtualenv.info import fs_supports_symlink
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -57,3 +60,52 @@ def test_shared_lib_excluded_when_file_missing(tmp_path: Path, make_interpreter:
     interpreter.system_executable = str(tmp_path / "bin" / "python3")
     sources = list(CPython3Posix.sources(interpreter))
     assert _shared_lib_copy_refs(sources) == []
+
+
+@pytest.mark.parametrize(
+    ("lib_dir", "files", "copied"),
+    [
+        pytest.param("build/lib", ["build/lib"], [], id="build-time-lib-dir-only"),
+        pytest.param("build/lib", ["build/lib", "installed/lib"], ["installed/lib"], id="moved-installation"),
+        pytest.param("installed/../build/lib", ["build/lib"], [], id="lib-dir-climbing-out"),
+        pytest.param(
+            "installed/lib/x86_64-linux-gnu",
+            ["installed/lib", "installed/lib/x86_64-linux-gnu"],
+            ["installed/lib/x86_64-linux-gnu"],
+            id="lib-dir-below-prefix",
+        ),
+    ],
+)
+def test_shared_lib_only_from_below_prefix(
+    tmp_path: Path, make_interpreter: MakeInterpreter, lib_dir: str, files: list[str], copied: list[str]
+) -> None:
+    (tmp_path / "installed").mkdir()
+    for folder in files:
+        (tmp_path / folder).mkdir(parents=True, exist_ok=True)
+        (tmp_path / folder / "libpython3.14.so").touch()
+    sources = _sources(make_interpreter, tmp_path / lib_dir, tmp_path / "installed")
+    expected = [(tmp_path / folder / "libpython3.14.so").resolve() for folder in copied]
+    assert [ref.src for ref in _shared_lib_copy_refs(sources)] == expected
+
+
+def _sources(make_interpreter: MakeInterpreter, lib_dir: Path, prefix: Path) -> list[PathRefToDest]:
+    interpreter = make_interpreter(
+        sysconfig_vars={
+            "Py_ENABLE_SHARED": 1,
+            "INSTSONAME": "libpython3.14.so",
+            "LIBDIR": str(lib_dir),
+            "PYTHONFRAMEWORK": "",
+        },
+        prefix=str(prefix),
+    )
+    interpreter.system_executable = str(prefix / "bin" / "python3")
+    return list(CPython3Posix.sources(interpreter))
+
+
+@pytest.mark.skipif(not fs_supports_symlink(), reason="requires directory symlinks")
+def test_shared_lib_with_linked_prefix(tmp_path: Path, make_interpreter: MakeInterpreter) -> None:
+    (lib_dir := tmp_path / "python-3.14.0" / "lib").mkdir(parents=True)
+    (lib_dir / "libpython3.14.so").touch()
+    (prefix := tmp_path / "python").symlink_to(lib_dir.parent, target_is_directory=True)
+    sources = _sources(make_interpreter, lib_dir, prefix)
+    assert [ref.src for ref in _shared_lib_copy_refs(sources)] == [(lib_dir / "libpython3.14.so").resolve()]

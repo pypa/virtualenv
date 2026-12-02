@@ -83,9 +83,13 @@ class CPython3Posix(CPythonPosix, CPython3):
             return None
         if not isinstance(libdir := interpreter.sysconfig_vars.get("LIBDIR"), str) or not libdir:
             return None
-        if not (lib_path := Path(libdir) / instsoname).exists():
-            return None
-        return lib_path
+        # LIBDIR is recorded at build time and goes stale when the installation moves. Whoever owns the old path could
+        # then plant the library the copied interpreter loads, so trust it only below the prefix in use.
+        prefix = Path(os.path.realpath(interpreter.system_exec_prefix))
+        folders = [prefix / "lib"]
+        if (build_lib := Path(os.path.realpath(libdir))).is_relative_to(prefix):
+            folders.insert(0, build_lib)
+        return next((lib_path for folder in folders if (lib_path := folder / instsoname).exists()), None)
 
     @classmethod
     def _to_lib(cls, creator: CPython3Posix, src: Path) -> Path:

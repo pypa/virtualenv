@@ -46,6 +46,7 @@ def make_interpreter(mocker: MockerFixture) -> MakeInterpreter:
             instance=True,
             prefix=prefix,
             system_prefix=prefix,
+            system_exec_prefix=prefix,
             system_executable=f"{prefix}/bin/python3",
             free_threaded=free_threaded,
             version_info=_VersionInfo(major=version_info[0], minor=version_info[1]),
