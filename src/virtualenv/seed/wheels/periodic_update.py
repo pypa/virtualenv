@@ -752,10 +752,14 @@ def _run_do_update(  # ruff:ignore[too-many-arguments]
     app_data = AppDataDiskFolder(app_data) if isinstance(app_data, str) else app_data
     app_data = app_data.for_wheel_index(env)
     search_dirs = [Path(p) if isinstance(p, str) else p for p in search_dirs]
-    u_log = UpdateLog.from_app_data(app_data, distribution, for_py_version)
+    store = app_data.embed_update_log(distribution, for_py_version)
+    # on Windows the log can be missing for a moment while another run replaces it
+    with store.locked():
+        u_log = UpdateLog.from_app_data(app_data, distribution, for_py_version)
     now = datetime.now(tz=timezone.utc)
 
     update_versions = [version for version in u_log.versions if version.source in {"periodic", "manual"}]
+    decided = {version.filename for version in update_versions}
 
     if periodic:
         source = "periodic"
@@ -770,18 +774,18 @@ def _run_do_update(  # ruff:ignore[too-many-arguments]
     )
     update_versions = _drop_yanked(distribution, update_versions, versions, newest, embed_version, env)
     filenames = {version.wheel.name for version in versions}
-    store = app_data.embed_update_log(distribution, for_py_version)
     with store.locked():
-        # another run may have recorded a wheel during the download
+        # another run may have recorded a wheel or finished an update during the download
         u_log = UpdateLog.from_app_data(app_data, distribution, for_py_version)
         u_log.periodic = periodic
         if not u_log.periodic:
             u_log.started = now
-        # keep the other entries, except the versions we just found
+        # keep every entry this update did not take from its first read, also one another update has made periodic,
+        # except the versions just found
         other_versions = [
             version
             for version in u_log.versions
-            if version.source not in {"periodic", "manual"} and version.wheel.name not in filenames
+            if version.filename not in decided and version.wheel.name not in filenames
         ]
         # a wheel recorded during the download replaces its older entry
         filenames.update(version.wheel.name for version in other_versions)

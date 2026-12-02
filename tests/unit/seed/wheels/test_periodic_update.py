@@ -580,6 +580,76 @@ def test_update_log_keeps_wheel_recorded_by_another_run(
     assert (other_run.is_alive(), sorted(version.filename for version in versions)) == (False, expected)
 
 
+def _finish_manual_update(app_data: AppDataDiskFolder, for_py_version: str) -> None:
+    do_update("pip", for_py_version, None, app_data, [], False, {})
+
+
+@pytest.mark.parametrize(
+    ("update", "expected"),
+    [
+        pytest.param(
+            _start_periodic_update,
+            [("pip-4-py3-none-any.whl", "periodic"), ("pip-3-py3-none-any.whl", "download")],
+            id="start-update",
+        ),
+        # a manual update marks the newest periodic entry it read as manual
+        pytest.param(
+            _finish_manual_update,
+            [("pip-4-py3-none-any.whl", "manual"), ("pip-3-py3-none-any.whl", "download")],
+            id="finish-update",
+        ),
+        pytest.param(
+            _record_second_wheel,
+            [
+                ("pip-4-py3-none-any.whl", "periodic"),
+                ("pip-3-py3-none-any.whl", "download"),
+                ("pip-2-py3-none-any.whl", "download"),
+            ],
+            id="record-wheel",
+        ),
+    ],
+)
+def test_update_log_uses_only_what_it_read_locked(
+    app_data: AppDataDiskFolder,
+    for_py_version: str,
+    mocker: MockerFixture,
+    update: Callable[[AppDataDiskFolder, str], None],
+    expected: list[tuple[str, str]],
+) -> None:
+    logged: Final[list[NewVersion]] = [
+        NewVersion("pip-4-py3-none-any.whl", _UP_NOW, None, "periodic"),
+        NewVersion("pip-3-py3-none-any.whl", _UP_NOW, None, "download"),
+    ]
+    update_log: Final[JSONStoreDisk] = app_data.embed_update_log("pip", for_py_version)
+    update_log.write(UpdateLog(None, None, logged, True).to_dict())
+    mocker.patch("virtualenv.seed.wheels.periodic_update.trigger_update", autospec=True)
+    mocker.patch("virtualenv.seed.wheels.acquire.download_wheel", autospec=True, return_value=None)
+    locked, read = JSONStoreDisk.locked, JSONStoreDisk.read
+    held: Final[list[bool]] = []
+
+    @contextmanager
+    def track_lock(store: JSONStoreDisk) -> Generator[None, None, None]:
+        with locked(store):
+            held.append(True)
+            try:
+                yield
+            finally:
+                held.clear()
+
+    def read_if_locked(store: JSONStoreDisk) -> dict[str, str | bool | list[dict[str, str | None]] | None] | None:
+        # without the lock, Windows may not find the log while another run replaces it
+        return read(store) if held else None
+
+    mocker.patch.object(JSONStoreDisk, "locked", track_lock)
+    mocker.patch.object(JSONStoreDisk, "read", read_if_locked)
+
+    update(app_data, for_py_version)
+
+    with update_log.locked():
+        versions: Final[list[NewVersion]] = UpdateLog.from_app_data(app_data, "pip", for_py_version).versions
+    assert [(version.filename, version.source) for version in versions] == expected
+
+
 @pytest.mark.parametrize(
     ("other_run", "expected"),
     [
@@ -682,6 +752,34 @@ def test_do_update_keeps_wheel_recorded_during_download(
     assert [
         version.filename for version in UpdateLog.from_app_data(private, "pip", for_py_version).versions
     ] == expected
+
+
+def test_do_update_keeps_wheel_another_update_made_periodic(
+    app_data: AppDataDiskFolder, for_py_version: str, mocker: MockerFixture
+) -> None:
+    pinned: Final[NewVersion] = NewVersion("pip-1-py3-none-any.whl", _UP_NOW, None, "download")
+    app_data.embed_update_log("pip", for_py_version).write(UpdateLog(None, None, [pinned], True).to_dict())
+    # pip 2 is too new for a periodic update, so that one goes on to pip 1 and logs it as periodic
+    mocker.patch(
+        "virtualenv.seed.wheels.periodic_update.release_date_for_wheel_path",
+        autospec=True,
+        side_effect=lambda path: _UP_NOW - timedelta(days=1 if path.name.startswith("pip-2") else 30),
+    )
+    downloads: Final[list[str | None]] = []
+
+    def download(version_spec: str | None, **_kwargs: object) -> Wheel:
+        downloads.append(version_spec)
+        if len(downloads) == 1:
+            # a periodic update starts and finishes while this manual one downloads
+            _in_another_run(lambda: _finish_periodic_update(app_data, for_py_version))
+        return Wheel(Path("pip-2-py3-none-any.whl" if version_spec is None else "pip-1-py3-none-any.whl"))
+
+    mocker.patch("virtualenv.seed.wheels.acquire.download_wheel", autospec=True, side_effect=download)
+
+    _finish_manual_update(app_data, for_py_version)
+
+    versions: Final[list[NewVersion]] = UpdateLog.from_app_data(app_data, "pip", for_py_version).versions
+    assert [version.filename for version in versions] == ["pip-2-py3-none-any.whl", "pip-1-py3-none-any.whl"]
 
 
 def test_do_update_drops_malformed_log(
