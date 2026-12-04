@@ -143,12 +143,20 @@ def handle_auto_update(  # ruff:ignore[too-many-arguments]  # simplint: ignore[u
     app_data: AppData,
     env: dict[str, str],
 ) -> None:
-    u_log = UpdateLog.from_app_data(app_data, distribution, for_py_version)
-    if u_log.needs_update:
+    # without an update due this only reads, so it needs no permission to create a lock file
+    if not UpdateLog.from_app_data(app_data, distribution, for_py_version).needs_update:
+        return
+    store = app_data.embed_update_log(distribution, for_py_version)
+    with store.locked():
+        # another run may have started the update or recorded a wheel since
+        u_log = UpdateLog.from_app_data(app_data, distribution, for_py_version)
+        if not u_log.needs_update:
+            return
         u_log.periodic = True
         u_log.started = datetime.now(tz=timezone.utc)
-        app_data.embed_update_log(distribution, for_py_version).write(u_log.to_dict())
-        trigger_update(distribution, for_py_version, wheel, search_dirs, app_data, periodic=True, env=env)
+        store.write(u_log.to_dict())
+    # release the lock first: the update takes it to record its result, and an inline update ends before this returns
+    trigger_update(distribution, for_py_version, wheel, search_dirs, app_data, periodic=True, env=env)
 
 
 def trigger_update(  # ruff:ignore[too-many-arguments]  # the background update process needs every input
@@ -482,16 +490,17 @@ def add_wheel_to_update_log(wheel: Wheel, for_py_version: str, app_data: AppData
     embed_update_log = app_data.embed_update_log(wheel.distribution, for_py_version)
     # the disk store has a file attribute that ContentStore does not declare
     LOGGER.debug("adding %s information to %s", wheel.name, embed_update_log.file)  # ty: ignore[missing-attribute]
-    u_log = UpdateLog.from_app_data(app_data, wheel.distribution, for_py_version)
-    filename = wheel.cache_name
-    if any(version.filename == filename for version in u_log.versions):
-        # the disk store has a file attribute that ContentStore does not declare
-        LOGGER.warning("%s already present in %s", wheel.name, embed_update_log.file)  # ty: ignore[missing-attribute]
-        return
-    # we don't need a release date for sources other than "periodic"; always write at the end for proper updates
-    u_log.versions[:] = [version for version in u_log.versions if version.wheel.name != wheel.name]
-    u_log.versions.append(NewVersion(filename, datetime.now(tz=timezone.utc), None, "download"))
-    embed_update_log.write(u_log.to_dict())
+    with embed_update_log.locked():
+        u_log = UpdateLog.from_app_data(app_data, wheel.distribution, for_py_version)
+        filename = wheel.cache_name
+        if any(version.filename == filename for version in u_log.versions):
+            # the disk store has a file attribute that ContentStore does not declare
+            LOGGER.warning("%s already present in %s", wheel.name, embed_update_log.file)  # ty: ignore[missing-attribute]
+            return
+        # we don't need a release date for sources other than "periodic"; always write at the end for proper updates
+        u_log.versions[:] = [version for version in u_log.versions if version.wheel.name != wheel.name]
+        u_log.versions.append(NewVersion(filename, datetime.now(tz=timezone.utc), None, "download"))
+        embed_update_log.write(u_log.to_dict())
 
 
 #: Format of the datetimes stored in the update log.
@@ -743,15 +752,15 @@ def _run_do_update(  # ruff:ignore[too-many-arguments]
     app_data = AppDataDiskFolder(app_data) if isinstance(app_data, str) else app_data
     app_data = app_data.for_wheel_index(env)
     search_dirs = [Path(p) if isinstance(p, str) else p for p in search_dirs]
-    u_log = UpdateLog.from_app_data(app_data, distribution, for_py_version)
+    store = app_data.embed_update_log(distribution, for_py_version)
+    # on Windows the log can be missing for a moment while another run replaces it
+    with store.locked():
+        u_log = UpdateLog.from_app_data(app_data, distribution, for_py_version)
     now = datetime.now(tz=timezone.utc)
 
-    update_versions, other_versions = [], []
-    for version in u_log.versions:
-        if version.source in {"periodic", "manual"}:
-            update_versions.append(version)
-        else:
-            other_versions.append(version)
+    update_versions = [version for version in u_log.versions if version.source in {"periodic", "manual"}]
+    decided = {version.filename for version in update_versions}
+    already_manual = {version.wheel.name for version in update_versions if version.source == "manual"}
 
     if periodic:
         source = "periodic"
@@ -766,15 +775,31 @@ def _run_do_update(  # ruff:ignore[too-many-arguments]
     )
     update_versions = _drop_yanked(distribution, update_versions, versions, newest, embed_version, env)
     filenames = {version.wheel.name for version in versions}
-    update_versions = [version for version in update_versions if version.wheel.name not in filenames]
-    u_log.periodic = periodic
-    if not u_log.periodic:
-        u_log.started = now
-    # update other_versions by removing version we just found
-    other_versions = [version for version in other_versions if version.wheel.name not in filenames]
-    u_log.versions = versions + update_versions + other_versions
-    u_log.completed = datetime.now(tz=timezone.utc)
-    app_data.embed_update_log(distribution, for_py_version).write(u_log.to_dict())
+    with store.locked():
+        # another run may have recorded a wheel or finished an update during the download
+        u_log = UpdateLog.from_app_data(app_data, distribution, for_py_version)
+        u_log.periodic = periodic
+        if not u_log.periodic:
+            u_log.started = now
+        # keep every entry this update did not take from its first read, also one another update has made periodic,
+        # except the versions just found
+        other_versions = [
+            version
+            for version in u_log.versions
+            if version.filename not in decided and version.wheel.name not in filenames
+        ]
+        # a wheel recorded during the download replaces its older entry
+        filenames.update(version.wheel.name for version in other_versions)
+        update_versions = [version for version in update_versions if version.wheel.name not in filenames]
+        # a manual upgrade made meanwhile wins as if it finished last: its wheels skip the grace period and come first
+        picked = {version.wheel.name for version in u_log.versions if version.source == "manual"} - already_manual
+        merged = versions + update_versions + other_versions
+        for version in merged:
+            if version.wheel.name in picked:
+                version.source = "manual"
+        u_log.versions = sorted(merged, key=lambda version: version.wheel.name not in picked)
+        u_log.completed = datetime.now(tz=timezone.utc)
+        store.write(u_log.to_dict())
     return versions
 
 

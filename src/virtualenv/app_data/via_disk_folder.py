@@ -30,8 +30,11 @@ from __future__ import annotations
 __lazy_modules__ = [
     "hashlib",
     "json",
+    "pathlib",
+    "uuid",
     "virtualenv.util.lock",
     "virtualenv.util.path",
+    "virtualenv.util.path.windows",
     "virtualenv.util.zipapp",
     "virtualenv.version",
     f"{__spec__.parent}.cache_migration",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
@@ -43,11 +46,15 @@ import os
 from abc import ABC
 from contextlib import contextmanager, suppress
 from hashlib import sha256
+from pathlib import Path
 from stat import S_IMODE, S_ISGID
-from typing import TYPE_CHECKING, Any, Final
+from time import sleep
+from typing import TYPE_CHECKING, Any, Final, TypeVar
+from uuid import uuid4
 
 from virtualenv.util.lock import ReentrantFileLock
 from virtualenv.util.path import safe_delete_read_only
+from virtualenv.util.path.windows import windows_extended_path
 from virtualenv.util.zipapp import extract
 from virtualenv.version import __version__
 
@@ -55,10 +62,10 @@ from .base import AppData, ContentStore
 from .cache_migration import make_private_dirs
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
-    from pathlib import Path
+    from collections.abc import Callable, Generator
 
 LOGGER: Final[logging.Logger] = logging.getLogger(__name__)  # simplint: ignore[module-variable-prefix]  # existing name
+_T = TypeVar("_T")
 
 
 class AppDataDiskFolder(AppData):
@@ -238,7 +245,8 @@ class JSONStoreDisk(ContentStore, ABC):
         """
         data, bad_format = None, False
         try:
-            data = json.loads(self.file.read_text(encoding="utf-8"))
+            # a file the user may not read fails the same way, so give up soon
+            data = json.loads(_retry_while_busy(lambda: self.file.read_text(encoding="utf-8"), retries=10))
         except ValueError:
             bad_format = True
         # an unreadable file is treated as missing, so the read does not fail
@@ -270,12 +278,42 @@ class JSONStoreDisk(ContentStore, ABC):
     def write(self, content: Any) -> None:  # ruff:ignore[any-type]  # stores any JSON-serializable content
         """Store the content as JSON, creating the folder when needed.
 
+        The content replaces the file in one step, so a process reading it meanwhile never gets a partly written file.
+
         :param content: the JSON-serializable content to store
 
         """
         self.file.parent.mkdir(parents=True, exist_ok=True)
-        self.file.write_text(json.dumps(content, sort_keys=True, indent=2), encoding="utf-8")
+        # the temporary name is longer, so it can exceed MAX_PATH where the stored one does not
+        file = Path(windows_extended_path(str(self.file))) if os.name == "nt" else self.file
+        temp = file.with_name(f".{file.name}.{uuid4().hex}.tmp")
+        try:
+            with temp.open("x", encoding="utf-8") as file_handler:
+                file_handler.write(json.dumps(content, sort_keys=True, indent=2))
+            if os.name == "posix":
+                # writing in place kept the group and mode of the file, which other users of a shared folder rely on
+                with suppress(FileNotFoundError):
+                    info = os.stat(file)
+                    # only as far as the system allows, as a user namespace or filesystem refusing it should not fail
+                    with suppress(OSError):
+                        if info.st_gid != os.stat(temp).st_gid:
+                            os.chown(temp, -1, info.st_gid)
+                    with suppress(OSError):
+                        os.chmod(temp, S_IMODE(info.st_mode))
+            # a folder the user may not write to already failed above, so wait longer for readers
+            _retry_while_busy(lambda: os.replace(temp, file), retries=100)
+        finally:
+            temp.unlink(missing_ok=True)
         LOGGER.debug("wrote %s %s at %s", *self.msg_args)
+
+
+def _retry_while_busy(func: Callable[[], _T], *, retries: int) -> _T:
+    # Windows refuses to open a file another process is replacing, and to replace a file another process has open
+    for _ in range(retries if os.name == "nt" else 0):
+        with suppress(PermissionError):
+            return func()
+        sleep(0.01)
+    return func()
 
 
 class PyInfoStoreDisk(JSONStoreDisk):
