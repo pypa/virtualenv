@@ -145,9 +145,7 @@ class FromAppData(BaseEmbed):
 
         def _get(distribution: str, version: str | None) -> None:
             for_py_version = creator.interpreter.version_release_str
-            # get_wheel returns None without raising when no wheel can be acquired, e.g. --pip embed on a Python
-            # with no embedded wheel; keep that as the failure unless a later attempt finds a wheel, instead of
-            # storing None, which only crashes later on None.version_tuple
+            # get_wheel returns None without raising when it acquires no wheel, which must fail like a raised error
             failure = RuntimeError(f"could not get wheel for distribution {distribution}")
             result = None
             # fallback to download in case the exact version is not available

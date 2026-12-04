@@ -1272,8 +1272,6 @@ def test_seed_reports_wheel_lookup_failure(
 def test_seed_reports_missing_wheel_without_lookup_failure(
     tmp_path: Path, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # get_wheel returns None without raising when no wheel can be acquired, e.g. --pip embed on a Python with no
-    # embedded wheel; that must fail like any other lookup failure, not crash later on None.version_tuple
     mocker.patch(
         "virtualenv.seed.embed.via_app_data.via_app_data.get_wheel",
         return_value=None,
