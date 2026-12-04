@@ -145,10 +145,11 @@ class FromAppData(BaseEmbed):
 
         def _get(distribution: str, version: str | None) -> None:
             for_py_version = creator.interpreter.version_release_str
-            failure, result = None, None
+            # get_wheel returns None without raising when it acquires no wheel, which must fail like a raised error
+            failure = RuntimeError(f"could not get wheel for distribution {distribution}")
+            result = None
             # fallback to download in case the exact version is not available
             for download in [True] if self.download else [False, True]:
-                failure = None
                 try:
                     result = get_wheel(
                         distribution=distribution,
@@ -161,6 +162,7 @@ class FromAppData(BaseEmbed):
                         env=self.env,
                     )
                     if result is not None:
+                        failure = None
                         break
                 except Exception as exception:
                     LOGGER.exception("fail")
