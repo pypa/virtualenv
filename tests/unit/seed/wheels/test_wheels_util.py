@@ -102,6 +102,22 @@ def test_discover_wheels_skips_unsupported(tmp_path: Path, pip_wheel: Callable[[
     assert [wheel.version for wheel in discover_wheels(tmp_path, "pip", None, "3.12")] == ["1.0"]
 
 
+def test_discover_wheels_skips_unparsable_version(tmp_path: Path, pip_wheel: Callable[[str, str], Wheel]) -> None:
+    pip_wheel("", "unparsable")
+    pip_wheel("", "1.0")
+
+    assert [wheel.version for wheel in discover_wheels(tmp_path, "pip", None, "3.12")] == ["1.0"]
+
+
+def test_from_path_rejects_unparsable_version(tmp_path: Path) -> None:
+    assert Wheel.from_path(tmp_path / "pip-unparsable-py3-none-any.whl") is None
+
+
+def test_has_version_returns_false_for_invalid_version(pip_wheel: Callable[[str, str], Wheel]) -> None:
+    assert pip_wheel("", "1.0").has_version("unparsable") is False
+    assert pip_wheel("", "unparsable").has_version("1.0") is False
+
+
 @pytest.mark.parametrize(
     ("on_disk", "pinned"),
     [
