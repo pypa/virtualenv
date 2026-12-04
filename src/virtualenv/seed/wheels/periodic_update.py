@@ -760,6 +760,7 @@ def _run_do_update(  # ruff:ignore[too-many-arguments]
 
     update_versions = [version for version in u_log.versions if version.source in {"periodic", "manual"}]
     decided = {version.filename for version in update_versions}
+    already_manual = {version.wheel.name for version in update_versions if version.source == "manual"}
 
     if periodic:
         source = "periodic"
@@ -790,7 +791,13 @@ def _run_do_update(  # ruff:ignore[too-many-arguments]
         # a wheel recorded during the download replaces its older entry
         filenames.update(version.wheel.name for version in other_versions)
         update_versions = [version for version in update_versions if version.wheel.name not in filenames]
-        u_log.versions = versions + update_versions + other_versions
+        # a manual upgrade made meanwhile wins as if it finished last: its wheels skip the grace period and come first
+        picked = {version.wheel.name for version in u_log.versions if version.source == "manual"} - already_manual
+        merged = versions + update_versions + other_versions
+        for version in merged:
+            if version.wheel.name in picked:
+                version.source = "manual"
+        u_log.versions = sorted(merged, key=lambda version: version.wheel.name not in picked)
         u_log.completed = datetime.now(tz=timezone.utc)
         store.write(u_log.to_dict())
     return versions

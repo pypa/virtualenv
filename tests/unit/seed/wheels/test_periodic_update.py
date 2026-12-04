@@ -782,6 +782,94 @@ def test_do_update_keeps_wheel_another_update_made_periodic(
     assert [version.filename for version in versions] == ["pip-2-py3-none-any.whl", "pip-1-py3-none-any.whl"]
 
 
+@pytest.mark.parametrize(
+    ("logged_app_data", "manual_wheel", "expected"),
+    [
+        pytest.param([], "pip-2-py3-none-any.whl", [("pip-2-py3-none-any.whl", "manual")], id="new-wheel"),
+        pytest.param(
+            [NewVersion("pip-2-py3-none-any.whl", _UP_NOW, None, "periodic")],
+            "pip-2-py3-none-any.whl",
+            [("pip-2-py3-none-any.whl", "manual")],
+            id="logged-wheel",
+        ),
+        pytest.param(
+            [],
+            "pip-3-py3-none-any.whl",
+            [("pip-3-py3-none-any.whl", "manual"), ("pip-2-py3-none-any.whl", "periodic")],
+            id="newer-wheel",
+        ),
+    ],
+    indirect=["logged_app_data"],
+)
+def test_periodic_update_keeps_manual_upgrade_made_meanwhile(
+    logged_app_data: AppDataDiskFolder,
+    for_py_version: str,
+    mocker: MockerFixture,
+    manual_wheel: str,
+    expected: list[tuple[str, str]],
+) -> None:
+    mocker.patch(
+        "virtualenv.seed.wheels.periodic_update.release_date_for_wheel_path",
+        autospec=True,
+        return_value=_UP_NOW - timedelta(days=30),
+    )
+    downloads: Final[list[str | None]] = []
+
+    def download(version_spec: str | None, **_kwargs: object) -> Wheel:
+        downloads.append(version_spec)
+        if len(downloads) > 1:
+            return Wheel(Path(manual_wheel))
+        # a manual upgrade starts and finishes while this periodic update downloads
+        _in_another_run(lambda: _finish_manual_update(logged_app_data, for_py_version))
+        return Wheel(Path("pip-2-py3-none-any.whl"))
+
+    mocker.patch("virtualenv.seed.wheels.acquire.download_wheel", autospec=True, side_effect=download)
+
+    _finish_periodic_update(logged_app_data, for_py_version)
+
+    versions: Final[list[NewVersion]] = UpdateLog.from_app_data(logged_app_data, "pip", for_py_version).versions
+    assert [(version.filename, version.source) for version in versions] == expected
+
+
+def test_periodic_update_keeps_manual_upgrade_of_another_build(
+    app_data: AppDataDiskFolder, for_py_version: str, mocker: MockerFixture
+) -> None:
+    env: Final[dict[str, str]] = {"PIP_INDEX_URL": "https://packages.example/simple"}
+    mocker.patch(
+        "virtualenv.seed.wheels.periodic_update.release_date_for_wheel_path",
+        autospec=True,
+        return_value=_UP_NOW - timedelta(days=30),
+    )
+    mocker.patch("virtualenv.seed.wheels.periodic_update.yanked_files", autospec=True, return_value=frozenset())
+    downloads: Final[list[str | None]] = []
+
+    def download(version_spec: str | None, **_kwargs: object) -> Wheel:
+        downloads.append(version_spec)
+        # each run gets another build of pip 2 from the custom index
+        if len(downloads) > 1:
+            return Wheel(Path(f"{'b' * 64}/pip-2-py3-none-any.whl"), cache_name=f"{'b' * 64}/pip-2-py3-none-any.whl")
+        # a manual upgrade starts and finishes while this periodic update downloads
+        _in_another_run(lambda: do_update("pip", for_py_version, None, app_data, [], False, env))
+        return Wheel(Path(f"{'a' * 64}/pip-2-py3-none-any.whl"), cache_name=f"{'a' * 64}/pip-2-py3-none-any.whl")
+
+    mocker.patch("virtualenv.seed.wheels.acquire.download_wheel", autospec=True, side_effect=download)
+
+    do_update("pip", for_py_version, None, app_data, [], True, env)
+
+    versions: Final[list[NewVersion]] = UpdateLog.from_app_data(
+        app_data.for_wheel_index(env), "pip", for_py_version
+    ).versions
+    assert [(version.wheel.name, version.source) for version in versions] == [("pip-2-py3-none-any.whl", "manual")]
+
+
+@pytest.fixture
+def logged_app_data(
+    request: pytest.FixtureRequest, app_data: AppDataDiskFolder, for_py_version: str
+) -> AppDataDiskFolder:
+    app_data.embed_update_log("pip", for_py_version).write(UpdateLog(None, None, request.param, True).to_dict())
+    return app_data
+
+
 def test_do_update_drops_malformed_log(
     malformed_app_data: AppDataDiskFolder,
     for_py_version: str,
