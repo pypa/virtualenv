@@ -15,7 +15,9 @@ from python_discovery import PythonInfo
 from virtualenv import __version__
 from virtualenv.app_data import AppDataDiskFolder, ReadOnlyAppData
 from virtualenv.config.cli.parser import VirtualEnvOptions
+from virtualenv.create.creator import Creator, CreatorMeta
 from virtualenv.run import cli_run, session_via_cli
+from virtualenv.run.plugin.creators import CreatorSelector
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -38,6 +40,21 @@ def test_rejects_python_39_target(tmp_path: Path, mocker: MockerFixture, seed_ar
     with pytest.raises(RuntimeError, match=r"requires Python 3\.10 or later to create environments, got Python 3\.9"):
         cli_run([*seed_args, str(tmp_path / "env")])
     assert not (tmp_path / "env").exists()
+
+
+def test_creator_plugin_handles_python_39_target(mocker: MockerFixture) -> None:
+    class PluginCreator(Creator):
+        @classmethod
+        def can_create(cls, interpreter: PythonInfo) -> CreatorMeta | None:
+            return CreatorMeta() if interpreter.version_info[:2] == (3, 9) else None
+
+        def create(self) -> None: ...
+
+    builtin = CreatorSelector.options("virtualenv.create")
+    mocker.patch.object(CreatorSelector, "options", autospec=True, return_value={**builtin, "plugin": PluginCreator})
+    interpreter = mocker.create_autospec(PythonInfo, instance=True, version_info=(3, 9, 25), version_release_str="3.9")
+
+    assert list(CreatorSelector.for_interpreter(interpreter).key_to_class) == ["plugin"]
 
 
 @pytest.mark.parametrize(
