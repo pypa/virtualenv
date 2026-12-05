@@ -122,7 +122,6 @@ class Venv(ViaGlobalRefApi):
         discard_stdlib_scripts(self.bin_dir, remove_file)
         if self.describe is not None:
             self.describe.install_venv_shared_libs(self)
-        super().create()
 
     def _create_with_copy_mode(self) -> None:
         # The empty probe receives file-only ACL entries and is unlinked before interpreter bytes are copied.

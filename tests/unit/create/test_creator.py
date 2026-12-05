@@ -12,9 +12,7 @@ import site
 import stat
 import subprocess
 import sys
-import sysconfig
 import textwrap
-import zipfile
 from argparse import ArgumentTypeError
 from codecs import lookup
 from collections import OrderedDict
@@ -36,7 +34,6 @@ from virtualenv.create.creator import DEBUG_SCRIPT, Creator, get_env_debug_info
 from virtualenv.create.debug import run as debug_run
 from virtualenv.create.pyenv_cfg import PyEnvCfg
 from virtualenv.create.via_global_ref import api
-from virtualenv.create.via_global_ref.api import ViaGlobalRefApi
 from virtualenv.create.via_global_ref.builtin.cpython.common import is_mac_os_framework, is_macos_brew
 from virtualenv.create.via_global_ref.venv import Venv
 from virtualenv.info import IS_GRAALPY, IS_PYPY, IS_WIN, fs_is_case_sensitive, fs_supports_symlink
@@ -161,15 +158,9 @@ def test_clear_direct_destination(tmp_path: Path, destination: str) -> None:
     assert (session.creator.dest, marker.exists(), (target / "pyvenv.cfg").is_file()) == (target.resolve(), False, True)
 
 
-_SKIP_WITHOUT_PYTHON39: Final[pytest.MarkDecorator] = pytest.mark.skipif(
-    shutil.which("python3.9") is None, reason="Python 3.9 is unavailable"
-)
-
-
 class _GeneratedFile(NamedTuple):
     name: str
     folder: Callable[[Creator], Path]
-    extra_args: list[str]
 
 
 @pytest.mark.skipif(not fs_supports_symlink(), reason="symlinks are unavailable")
@@ -178,21 +169,11 @@ class _GeneratedFile(NamedTuple):
 @pytest.mark.parametrize(
     "generated",
     [
-        pytest.param(_GeneratedFile("pyvenv.cfg", attrgetter("dest"), []), id="pyvenv.cfg"),
-        pytest.param(_GeneratedFile("activate", attrgetter("bin_dir"), []), id="activate"),
-        pytest.param(_GeneratedFile("pip.exe" if IS_WIN else "pip", attrgetter("bin_dir"), []), id="pip"),
-        pytest.param(_GeneratedFile("CACHEDIR.TAG", attrgetter("dest"), []), id="CACHEDIR.TAG"),
-        pytest.param(_GeneratedFile(".gitignore", attrgetter("dest"), []), id=".gitignore"),
-        pytest.param(
-            _GeneratedFile("_virtualenv.py", attrgetter("purelib"), ["--python", "python3.9"]),
-            id="_virtualenv.py",
-            marks=_SKIP_WITHOUT_PYTHON39,
-        ),
-        pytest.param(
-            _GeneratedFile("_virtualenv.pth", attrgetter("purelib"), ["--python", "python3.9"]),
-            id="_virtualenv.pth",
-            marks=_SKIP_WITHOUT_PYTHON39,
-        ),
+        pytest.param(_GeneratedFile("pyvenv.cfg", attrgetter("dest")), id="pyvenv.cfg"),
+        pytest.param(_GeneratedFile("activate", attrgetter("bin_dir")), id="activate"),
+        pytest.param(_GeneratedFile("pip.exe" if IS_WIN else "pip", attrgetter("bin_dir")), id="pip"),
+        pytest.param(_GeneratedFile("CACHEDIR.TAG", attrgetter("dest")), id="CACHEDIR.TAG"),
+        pytest.param(_GeneratedFile(".gitignore", attrgetter("dest")), id=".gitignore"),
     ],
 )
 def test_creator_replaces_generated_file_links(
@@ -208,7 +189,6 @@ def test_creator_replaces_generated_file_links(
         "--pip",
         "embed",
         "--no-periodic-update",
-        *generated.extra_args,
     ]
     session: Final[Session] = session_via_cli(command)
     session.creator.bin_dir.mkdir(parents=True)
@@ -1671,175 +1651,6 @@ def list_files(path):
         for name in files:
             result += f"{sub}{name}\n"
     return result
-
-
-@pytest.mark.skipif(sys.version_info[:2] != (3, 9), reason="only Python 3.9 uses this distutils hook")
-def test_distutils_filters_options_from_zipped_stdlib(tmp_path: Path) -> None:
-    stdlib: Final[Path] = Path(sysconfig.get_path("stdlib"))
-    source: Final[Path] = stdlib / "distutils"
-    archive: Final[Path] = tmp_path / "stdlib.zip"
-    with zipfile.ZipFile(archive, "w") as zip_file:
-        for module in source.rglob("*.py"):
-            zip_file.write(module, module.relative_to(stdlib))
-    settings: Final[Path] = tmp_path / "settings.cfg"
-    settings.write_text("[install]\ninstall_purelib = elsewhere\n", encoding="utf-8")
-    session: Final[Session] = cli_run([str(tmp_path / "env"), "--no-seed", "--activators", ""])
-
-    result: Final[str] = subprocess.check_output(
-        [
-            str(session.creator.exe),
-            "-c",
-            dedent("""\
-                import sys
-                from distutils import dist
-                distribution = dist.Distribution()
-                distribution.parse_config_files(sys.argv[1:])
-                print(dist.__file__)
-                print(sorted(distribution.get_option_dict("install")))
-                """),
-            str(settings),
-        ],
-        encoding="utf-8",
-        env={**os.environ, "PYTHONPATH": str(archive)},
-    )
-    assert result.splitlines() == [str(archive / "distutils" / "dist.py"), "[]"]
-
-
-def test_install_patch_skipped_on_py310(tmp_path, mocker) -> None:
-    interpreter = mocker.create_autospec(PythonInfo, instance=True, version_info=(3, 10, 0))
-    creator = mocker.create_autospec(ViaGlobalRefApi, instance=True, purelib=tmp_path, interpreter=interpreter)
-    creator.env_patch_text.return_value = "import _virtualenv"
-    ViaGlobalRefApi.install_patch(creator)
-    assert not (tmp_path / "_virtualenv.pth").exists()
-    assert not (tmp_path / "_virtualenv.py").exists()
-    creator.env_patch_text.assert_not_called()
-
-
-def test_install_patch_written_on_py39(tmp_path, mocker) -> None:
-    interpreter = mocker.create_autospec(PythonInfo, instance=True, version_info=(3, 9, 21))
-    creator = mocker.create_autospec(ViaGlobalRefApi, instance=True, purelib=tmp_path, interpreter=interpreter)
-    creator.env_patch_text.return_value = "import _virtualenv"
-    ViaGlobalRefApi.install_patch(creator)
-    assert (tmp_path / "_virtualenv.pth").read_text(encoding="utf-8") == "import _virtualenv"
-    assert (tmp_path / "_virtualenv.py").read_text(encoding="utf-8") == "import _virtualenv"
-
-
-@_SKIP_WITHOUT_PYTHON39
-@pytest.mark.skipif(sys.version_info < (3, 10), reason="requires a newer target")
-def test_newer_interpreter_skips_retained_distutils_hook(tmp_path: Path) -> None:
-    legacy: Final[Session] = cli_run([str(tmp_path / "legacy"), "--python", "python3.9", "--no-seed"])
-    current: Final[Session] = cli_run([str(tmp_path / "current"), "--no-seed"])
-    result: Final[str] = subprocess.check_output(
-        [
-            str(current.creator.exe),
-            "-I",
-            "-c",
-            dedent("""\
-                import site
-                import sys
-                site.addsitedir(sys.argv[1])
-                finders = {type(item).__module__ for item in sys.meta_path}
-                print("_virtualenv" in sys.modules, "_virtualenv" in finders)
-                """),
-            str(legacy.creator.purelib),
-        ],
-        encoding="utf-8",
-    )
-    assert result.strip() == "True False"
-
-
-@pytest.mark.skipif(sys.version_info[:2] != (3, 9), reason="only Python 3.9 uses this distutils hook")
-def test_distutils_filters_options_after_decode_error(tmp_path: Path) -> None:
-    session: Final[Session] = cli_run([str(tmp_path / "env"), "--no-seed", "--activators", ""])
-    settings: Final[Path] = tmp_path / "settings.cfg"
-    settings.write_text("[install]\ninstall_purelib = elsewhere\n", encoding="utf-8")
-    malformed: Final[Path] = tmp_path / "malformed.cfg"
-    malformed.write_text("[metadata]\nname = café\n", encoding="latin-1")
-    result: Final[str] = subprocess.check_output(
-        [
-            str(session.creator.exe),
-            "-c",
-            dedent("""\
-                import sys
-                from distutils.dist import Distribution
-                distribution = Distribution()
-                try:
-                    distribution.parse_config_files(sys.argv[1:])
-                except UnicodeDecodeError:
-                    print(sorted(distribution.get_option_dict("install")))
-                """),
-            str(settings),
-            str(malformed),
-        ],
-        encoding="utf-8",
-        env={**os.environ, "PYTHONUTF8": "1"},
-    )
-    assert result.strip() == "[]"
-
-
-@pytest.mark.skipif(sys.version_info[:2] != (3, 9), reason="only Python 3.9 uses this distutils hook")
-@pytest.mark.parametrize(
-    ("command", "option"),
-    [
-        pytest.param("install", "install_lib", id="install_lib"),
-        pytest.param("install", "exec_prefix", id="exec_prefix"),
-        pytest.param("install", "install_base", id="install_base"),
-        pytest.param("install", "install_platbase", id="install_platbase"),
-        pytest.param("install_lib", "install_dir", id="install_lib_dir"),
-        pytest.param("install_scripts", "install_dir", id="install_scripts_dir"),
-        pytest.param("install_headers", "install_dir", id="install_headers_dir"),
-        pytest.param("install_data", "install_dir", id="install_data_dir"),
-        pytest.param("install_egg_info", "install_dir", id="install_egg_info_dir"),
-    ],
-)
-def test_distutils_filters_install_destination(tmp_path: Path, command: str, option: str) -> None:
-    session: Final[Session] = cli_run([str(tmp_path / "env"), "--no-seed", "--activators", ""])
-    settings: Final[Path] = tmp_path / "settings.cfg"
-    settings.write_text(f"[{command}]\n{option} = elsewhere\n", encoding="utf-8")
-
-    result: Final[str] = subprocess.check_output(
-        [
-            str(session.creator.exe),
-            "-c",
-            dedent("""\
-                import sys
-                from distutils.dist import Distribution
-                distribution = Distribution()
-                distribution.parse_config_files(sys.argv[2:])
-                print(sorted(distribution.get_option_dict(sys.argv[1])))
-                """),
-            command,
-            str(settings),
-        ],
-        encoding="utf-8",
-    )
-    assert result.strip() == "[]"
-
-
-@pytest.mark.skipif(is_macos_brew(_CURRENT), reason="no copy on brew")
-@pytest.mark.skip(reason="https://github.com/pypa/setuptools/issues/4640")
-def test_zip_importer_can_import_setuptools(tmp_path) -> None:
-    # We're patching the loaders so might fail on r/o loaders, such as zipimporter on CPython<3.8
-    result = cli_run(
-        [str(tmp_path / "venv"), "--activators", "", "--no-pip", "--no-wheel", "--copies", "--setuptools", "bundle"],
-    )
-    zip_path = tmp_path / "site-packages.zip"
-    with zipfile.ZipFile(str(zip_path), "w", zipfile.ZIP_DEFLATED) as zip_handler:
-        lib = str(result.creator.purelib)
-        for root, _, files in os.walk(lib):
-            base = root[len(lib) :].lstrip(os.pathsep)
-            for file in (name for name in files if not name.startswith("_virtualenv")):
-                zip_handler.write(filename=os.path.join(root, file), arcname=os.path.join(base, file))
-    unwanted: Final[list[Path]] = [
-        folder for folder in result.creator.purelib.iterdir() if not folder.name.startswith("_virtualenv")
-    ]
-    for folder in (path for path in unwanted if path.is_dir()):
-        shutil.rmtree(str(folder), ignore_errors=True)
-    for file in (path for path in unwanted if not path.is_dir()):
-        file.unlink()
-    env = os.environ.copy()
-    env["PYTHONPATH"] = str(zip_path)
-    subprocess.check_call([str(result.creator.exe), "-c", "from setuptools.dist import Distribution"], env=env)
 
 
 # verify that python in created virtualenv does not preimport threading.

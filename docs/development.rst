@@ -56,7 +56,7 @@ To run tests locally execute:
     tox -e py
 
 This runs the test suite on Python 3.15. Select another supported interpreter with its environment name, such as
-``3.9``, ``3.14`` or ``pypy3.11``.
+``3.10``, ``3.14`` or ``pypy3.11``.
 
 ``tox`` has been configured to forward any additional arguments it is given to ``pytest``. This enables the use of
 pytest's `rich CLI <https://docs.pytest.org/en/latest/usage.html#specifying-tests-selecting-tests>`_. As an example, you
@@ -117,7 +117,7 @@ This uses `ty <https://docs.astral.sh/ty/>`_ (Astral's Rust-based type checker) 
 
 .. code-block:: console
 
-    tox -e type-3.9
+    tox -e type-3.10
 
 Both environments validate that annotations are consistent and correct.
 
@@ -354,9 +354,8 @@ virtualenv is distributed under the MIT License, and everything in the repositor
 - What virtualenv ships must use a permissive license from ``ALLOWED_LICENSES`` in ``tasks/license_policy.py``. That
   covers virtualenv itself, every distribution the zipapp bundles, and the embedded ``pip`` and ``setuptools`` wheels
   under ``src/virtualenv/seed/wheels/embed``, which keep their own MIT licenses and ship unchanged. The packages those
-  wheels vendor follow the terms of their wheel. The Unlicense entry covers ``filelock`` 3.19.1 and older, which
-  virtualenv installs on Python 3.9 and bundles in the zipapp. Copyleft licenses (GPL, LGPL, AGPL, MPL) stay out.
-  Development and release tools carry no such restriction.
+  wheels vendor follow the terms of their wheel. Copyleft licenses (GPL, LGPL, AGPL, MPL) stay out. Development and
+  release tools carry no such restriction.
 - ``tasks/validate_sbom.py`` enforces the policy on the SBOMs of the built wheel and zipapp, in ``tox r -e readme`` and
   ``tox r -e zipapp``. An SPDX expression passes when each ``OR`` offers an allowed license and every ``AND`` operand is
   allowed; a ``WITH`` exception leaves the verdict to the license it modifies. A package that declares its license by
@@ -400,7 +399,7 @@ Code scanning policy
 Static analysis runs on every pull request and every push to ``main``:
 
 - pre-commit.ci runs ruff with every rule selected, the ``flake8-bandit`` security rules included, and `zizmor
-  <https://docs.zizmor.sh>`_ on the workflows. The ``type`` and ``type-3.9`` tox environments run ty.
+  <https://docs.zizmor.sh>`_ on the workflows. The ``type`` and ``type-3.10`` tox environments run ty.
 - ``codeql.yaml`` runs CodeQL with the ``security-extended`` suite and the project queries under
   ``.github/codeql/queries`` on the Python code, and the Actions analysis on the workflows. It also runs every Tuesday.
 
@@ -503,8 +502,6 @@ What we plan to do
 ==================
 
 - Add CPython 3.16 support.
-- Drop CPython 3.9 under the :ref:`support policy <compatibility-requirements>`. Dropping 3.9 also retires the
-  ``_virtualenv.pth`` distutils hook, which only 3.9 environments still receive (:issue:`3181`).
 - Keep releasing on the pip and setuptools cadence that :ref:`release` describes.
 - Record ``python-version`` in ``pyvenv.cfg`` (:PEP:`838`) once the PEP reaches Accepted status, restarting from the
   closed :pull:`3193`. :PEP:`832` support shipped in :pull:`3204`.

@@ -17,7 +17,7 @@ from python_discovery import PythonInfo
 
 from virtualenv.info import fs_supports_symlink
 from virtualenv.run import cli_run, session_via_cli
-from virtualenv.seed.wheels.embed import BUNDLE_FOLDER, BUNDLE_SUPPORT, MAX, MIN, get_embed_wheel
+from virtualenv.seed.wheels.embed import MAX, MIN, get_embed_wheel
 from virtualenv.util.path import safe_delete
 
 if TYPE_CHECKING:
@@ -661,26 +661,16 @@ def test_pip_invoke_leaves_stale_record_outside_environment(tmp_path: Path) -> N
 
 
 @pytest.mark.skipif(not fs_supports_symlink(), reason="symlinks are unavailable")
-@pytest.mark.skipif(sys.version_info < (3, 10), reason="requires two compatible bundled pip versions")
-def test_pip_reseed_removes_previous_version_metadata(tmp_path: Path) -> None:
-    old: Final[str] = BUNDLE_SUPPORT["3.9"]["pip"].split("-")[1]
-    session: Final[Session] = cli_run([
-        str(tmp_path / "env"),
-        "--pip",
-        old,
-        "--extra-search-dir",
-        str(BUNDLE_FOLDER),
-        "--symlink-app-data",
-        "--no-periodic-update",
-        "--app-data",
-        str(tmp_path / "cache"),
-    ])
-    cli_run([str(session.creator.dest), "--seeder", "pip", "--pip", "embed", "--no-periodic-update"])
-    expected: Final[str] = BUNDLE_SUPPORT[f"{sys.version_info.major}.{sys.version_info.minor}"]["pip"].split("-")[1]
-    assert sorted(entry.name for entry in session.creator.purelib.glob("pip-*.dist-info")) == [
-        f"pip-{expected}.dist-info",
-    ]
-    assert not list(session.creator.purelib.glob(f"pip-{old}.virtualenv"))
+def test_pip_reseed_removes_previous_version_metadata(linked_seed: Session) -> None:
+    purelib = linked_seed.creator.purelib
+    metadata = next(purelib.glob("pip-*.dist-info"))
+    metadata.rename(purelib / "pip-0.dist-info")
+    next(purelib.glob("pip-*.virtualenv")).rename(purelib / "pip-0.virtualenv")
+
+    cli_run([str(linked_seed.creator.dest), "--seeder", "pip", "--pip", "embed", "--no-periodic-update"])
+
+    assert sorted(purelib.glob("pip-*.dist-info")) == [metadata]
+    assert not (purelib / "pip-0.virtualenv").exists()
 
 
 def test_pip_reseed_rejects_wheel_without_record(tmp_path: Path) -> None:

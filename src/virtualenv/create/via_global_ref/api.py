@@ -1,29 +1,23 @@
 from __future__ import annotations
 
 __lazy_modules__ = [
-    "pathlib",
     "virtualenv.info",
-    "virtualenv.util.path",
 ]
 
-import logging
 from abc import ABC
-from pathlib import Path
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING
 
 from virtualenv.create.creator import Creator, CreatorMeta
 from virtualenv.info import fs_supports_symlink
-from virtualenv.util.path import write_file
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
+    from pathlib import Path
 
     from python_discovery import PythonInfo
 
     from virtualenv.app_data.base import AppData
     from virtualenv.config.cli.parser import VirtualEnvOptions
-
-LOGGER: Final[logging.Logger] = logging.getLogger(__name__)  # simplint: ignore[module-variable-prefix]  # existing name
 
 
 class ViaGlobalRefMeta(CreatorMeta):
@@ -154,34 +148,6 @@ class ViaGlobalRefApi(Creator, ABC):
                 dest="copies",
                 help="try to use copies rather than symlinks, even when symlinks are the default for the platform",
             )
-
-    def create(self) -> None:
-        """Create the environment by installing the patch that guards the import hook."""
-        self.install_patch()
-
-    def install_patch(self) -> None:
-        """Write the distutils guard files into the purelib folder, only on interpreters older than Python 3.10."""
-        # Python 3.10+ ignores the distutils install config keys this patch guards against (pip does so by default,
-        # setuptools and CPython's vendored distutils drop them too), so the runtime import hook only earns its
-        # startup cost on 3.9. See https://github.com/pypa/virtualenv/issues/3181.
-        if self.interpreter.version_info >= (3, 10):
-            return
-        if text := self.env_patch_text():
-            pth = self.purelib / "_virtualenv.pth"
-            LOGGER.debug("create virtualenv import hook file %s", pth)
-            write_file(pth, b"import _virtualenv")
-            dest_path = self.purelib / "_virtualenv.py"
-            LOGGER.debug("create %s", dest_path)
-            write_file(dest_path, text.encode("utf-8"))
-
-    def env_patch_text(self) -> str:
-        """Patch the distutils package to not be derailed by its configuration files.
-
-        :returns: the source text of the patch module
-
-        """
-        with self.app_data.ensure_extracted(Path(__file__).parent / "_virtualenv.py") as resolved_path:
-            return resolved_path.read_text(encoding="utf-8")
 
     def _args(self) -> list[tuple[str, str | bool]]:
         return [*super()._args(), ("global", self.enable_system_site_package)]

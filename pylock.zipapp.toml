@@ -1,21 +1,5 @@
 lock-version = "1.0"
 environments = [
-    "python_version == \"3.9\" and sys_platform == \"linux\" and platform_machine == \"x86_64\" and implementation_name == \"cpython\"",
-    "python_version == \"3.9\" and sys_platform == \"linux\" and platform_machine == \"x86_64\" and implementation_name == \"pypy\"",
-    "python_version == \"3.9\" and sys_platform == \"linux\" and platform_machine == \"aarch64\" and implementation_name == \"cpython\"",
-    "python_version == \"3.9\" and sys_platform == \"linux\" and platform_machine == \"aarch64\" and implementation_name == \"pypy\"",
-    "python_version == \"3.9\" and sys_platform == \"linux\" and platform_machine == \"i686\" and implementation_name == \"cpython\"",
-    "python_version == \"3.9\" and sys_platform == \"linux\" and platform_machine == \"i686\" and implementation_name == \"pypy\"",
-    "python_version == \"3.9\" and sys_platform == \"linux\" and platform_machine == \"armv7l\" and implementation_name == \"cpython\"",
-    "python_version == \"3.9\" and sys_platform == \"linux\" and platform_machine == \"armv7l\" and implementation_name == \"pypy\"",
-    "python_version == \"3.9\" and sys_platform == \"darwin\" and platform_machine == \"x86_64\" and implementation_name == \"cpython\"",
-    "python_version == \"3.9\" and sys_platform == \"darwin\" and platform_machine == \"x86_64\" and implementation_name == \"pypy\"",
-    "python_version == \"3.9\" and sys_platform == \"darwin\" and platform_machine == \"arm64\" and implementation_name == \"cpython\"",
-    "python_version == \"3.9\" and sys_platform == \"darwin\" and platform_machine == \"arm64\" and implementation_name == \"pypy\"",
-    "python_version == \"3.9\" and sys_platform == \"win32\" and platform_machine == \"AMD64\" and implementation_name == \"cpython\"",
-    "python_version == \"3.9\" and sys_platform == \"win32\" and platform_machine == \"AMD64\" and implementation_name == \"pypy\"",
-    "python_version == \"3.9\" and sys_platform == \"win32\" and platform_machine == \"ARM64\" and implementation_name == \"cpython\"",
-    "python_version == \"3.9\" and sys_platform == \"win32\" and platform_machine == \"ARM64\" and implementation_name == \"pypy\"",
     "python_version == \"3.10\" and sys_platform == \"linux\" and platform_machine == \"x86_64\" and implementation_name == \"cpython\"",
     "python_version == \"3.10\" and sys_platform == \"linux\" and platform_machine == \"x86_64\" and implementation_name == \"pypy\"",
     "python_version == \"3.10\" and sys_platform == \"linux\" and platform_machine == \"aarch64\" and implementation_name == \"cpython\"",
@@ -113,7 +97,7 @@ environments = [
     "python_version == \"3.15\" and sys_platform == \"win32\" and platform_machine == \"ARM64\" and implementation_name == \"cpython\"",
     "python_version == \"3.15\" and sys_platform == \"win32\" and platform_machine == \"ARM64\" and implementation_name == \"pypy\"",
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependency-groups = [
     "project-runtime",
 ]
@@ -148,33 +132,8 @@ sha256 = "cf09d55b1e85a89576b036aeb71550bfd68320f3f21761ca329eadadad918638"
 
 [[packages]]
 name = "filelock"
-version = "3.19.1"
-marker = "\"project-runtime\" in dependency_groups and python_version == \"3.9\""
-requires-python = ">=3.9"
-index = "https://pypi.org/simple/"
-
-[packages.sdist]
-name = "filelock-3.19.1.tar.gz"
-upload-time = 2025-08-14T16:56:03.016502+00:00
-url = "https://files.pythonhosted.org/packages/40/bb/0ab3e58d22305b6f5440629d20683af28959bf793d98d11950e305c1c326/filelock-3.19.1.tar.gz"
-size = 17687
-
-[packages.sdist.hashes]
-sha256 = "66eda1888b0171c998b35be2bcc0f6d75c388a7ce20c3f3f37aa8e96c2dddf58"
-
-[[packages.wheels]]
-name = "filelock-3.19.1-py3-none-any.whl"
-upload-time = 2025-08-14T16:56:01.633373+00:00
-url = "https://files.pythonhosted.org/packages/42/14/42b2651a2f46b022ccd948bca9f2d5af0fd8929c4eec235b8d6d844fbe67/filelock-3.19.1-py3-none-any.whl"
-size = 15988
-
-[packages.wheels.hashes]
-sha256 = "d38e30481def20772f5baf097c122c3babc4fcdb7e14e57049eb9d88c6dc017d"
-
-[[packages]]
-name = "filelock"
 version = "4.1.0"
-marker = "\"project-runtime\" in dependency_groups and (python_version == \"3.10\" or python_version == \"3.11\" or python_version == \"3.12\" or python_version == \"3.13\" or python_version == \"3.14\" or python_version == \"3.15\")"
+marker = "\"project-runtime\" in dependency_groups"
 requires-python = ">=3.10"
 index = "https://pypi.org/simple/"
 
@@ -198,53 +157,53 @@ sha256 = "2ce9818e3e2d8f284c1a964414447ef148d42a5fd5e2a477a7118e574b293ec1"
 
 [[packages]]
 name = "packaging"
-version = "26.3"
+version = "26.4"
 marker = "\"project-runtime\" in dependency_groups"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 index = "https://pypi.org/simple/"
 
 [packages.sdist]
-name = "packaging-26.3.tar.gz"
-upload-time = 2026-08-04T18:15:28.737071+00:00
-url = "https://files.pythonhosted.org/packages/7d/fa/3944b40b07da9ce895c0e6303a5ab7d53da063554f534556b134a54d6093/packaging-26.3.tar.gz"
-size = 313412
+name = "packaging-26.4.tar.gz"
+upload-time = 2026-11-23T21:44:11.152574+00:00
+url = "https://files.pythonhosted.org/packages/c3/75/ffb1dc0ed12352139fb4ca0e3fde4325a23e3d0f3f40efe89717bc4f557b/packaging-26.4.tar.gz"
+size = 355877
 
 [packages.sdist.hashes]
-sha256 = "94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79"
+sha256 = "c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a"
 
 [[packages.wheels]]
-name = "packaging-26.3-py3-none-any.whl"
-upload-time = 2026-08-04T18:15:27.159957+00:00
-url = "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl"
-size = 129956
+name = "packaging-26.4-py3-none-any.whl"
+upload-time = 2026-11-23T21:44:09.531657+00:00
+url = "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl"
+size = 140049
 
 [packages.wheels.hashes]
-sha256 = "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c"
+sha256 = "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
 
 [[packages]]
 name = "platformdirs"
-version = "4.4.0"
+version = "4.12.4"
 marker = "\"project-runtime\" in dependency_groups"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 index = "https://pypi.org/simple/"
 
 [packages.sdist]
-name = "platformdirs-4.4.0.tar.gz"
-upload-time = 2025-08-26T14:32:04.268581+00:00
-url = "https://files.pythonhosted.org/packages/23/e8/21db9c9987b0e728855bd57bff6984f67952bea55d6f75e055c46b5383e8/platformdirs-4.4.0.tar.gz"
-size = 21634
+name = "platformdirs-4.12.4.tar.gz"
+upload-time = 2026-10-07T23:30:32.426515+00:00
+url = "https://files.pythonhosted.org/packages/90/a1/d5f9002a70298c64a789779077d8dd90c10aa1f47fe40c86802df874f2a6/platformdirs-4.12.4.tar.gz"
+size = 60010
 
 [packages.sdist.hashes]
-sha256 = "ca753cf4d81dc309bc67b0ea38fd15dc97bc30ce419a7f58d13eb3bf14c4febf"
+sha256 = "63743c02414e755de4e31b8f68125c1407495b86c5a006e203c01ff8b9924250"
 
 [[packages.wheels]]
-name = "platformdirs-4.4.0-py3-none-any.whl"
-upload-time = 2025-08-26T14:32:02.735683+00:00
-url = "https://files.pythonhosted.org/packages/40/4b/2028861e724d3bd36227adfa20d3fd24c3fc6d52032f4a93c133be5d17ce/platformdirs-4.4.0-py3-none-any.whl"
-size = 18654
+name = "platformdirs-4.12.4-py3-none-any.whl"
+upload-time = 2026-10-07T23:30:30.825135+00:00
+url = "https://files.pythonhosted.org/packages/f4/ba/223e00b885e960edd5d4b4d178c88acce019bd5b83786093681b8c393492/platformdirs-4.12.4-py3-none-any.whl"
+size = 32596
 
 [packages.wheels.hashes]
-sha256 = "abd01743f24e5287cd7a5db3752faf1a2d65353f38ec26d98e25a6db65958c85"
+sha256 = "78bfb9db2a8471ed7eebe3c3c932da413911042994e699b384fbb4493fa872d7"
 
 [[packages]]
 name = "python-discovery"
@@ -252,8 +211,7 @@ version = "1.9.7"
 marker = "\"project-runtime\" in dependency_groups"
 requires-python = ">=3.9"
 dependencies = [
-    { name = "filelock", version = "3.19.1" },
-    { name = "filelock", version = "4.1.0" },
+    { name = "filelock" },
 ]
 index = "https://pypi.org/simple/"
 
@@ -278,7 +236,7 @@ sha256 = "3add4a4dfc794f8e4a8c0fa0d9d6563172196d68709071a627e89fc36af39177"
 [[packages]]
 name = "typing-extensions"
 version = "4.16.0"
-marker = "\"project-runtime\" in dependency_groups and (python_version == \"3.10\" or python_version == \"3.9\")"
+marker = "\"project-runtime\" in dependency_groups and python_version == \"3.10\""
 requires-python = ">=3.9"
 index = "https://pypi.org/simple/"
 
@@ -309,7 +267,7 @@ command-line = [
     "--no-cache",
     "pyproject.toml",
     "--project-matrix-python",
-    ">=3.9,<3.16",
+    ">=3.10,<3.16",
     "--project-matrix-platforms",
     "linux_x86_64",
     "linux_aarch64",
@@ -324,11 +282,10 @@ command-line = [
     "pypy",
     "--output",
     "pylock.zipapp.toml",
-    "--upgrade",
 ]
 input-path = "pyproject.toml"
 mode = "universal"
-python-specifier = ">=3.9,<3.16"
+python-specifier = ">=3.10,<3.16"
 platforms = [
     "linux_x86_64",
     "linux_aarch64",
@@ -340,13 +297,13 @@ platforms = [
     "windows_arm64",
 ]
 cli-project-overrides = [
-    "--project-matrix-python=>=3.9,<3.16",
+    "--project-matrix-python=>=3.10,<3.16",
     "--project-matrix-platforms=linux_x86_64 linux_aarch64 linux_i686 linux_armv7l macos_x86_64 macos_arm64 windows_amd64 windows_arm64",
     "--project-matrix-implementations=cpython pypy",
 ]
 
 [tool.nab.validation]
 version = 1
-all-inputs-sha256 = "035dae8dd84eb0ac1d457529ee7b809e2df8fb09ea2f1356f25a8432d5852680"
-selection-inputs-sha256 = "0ea030b10b592a038ab09f8dde43f3ceacbdaeac9763fa0c511a871f51437e27"
-contents-sha256 = "5dfcf785fefcfd7c1ef53a98889bee7e86e4b6110a125da19ab3110f64b29c6e"
+all-inputs-sha256 = "99ec5ae6254ad043b3397954c3203e328ebf4d5f008c0fde00ee76a22b713fa3"
+selection-inputs-sha256 = "c89711240b884a03550bb76bc23a94bbaad2588d1efe226b0a950ade7b076efe"
+contents-sha256 = "b6e5b5859e8495a2e449e8d0c98f966e0a8ce5447a2d36ba6de87dba9661f1d9"

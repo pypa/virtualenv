@@ -3,7 +3,7 @@ environments = [
     "python_version == \"3.15\" and sys_platform == \"linux\" and platform_machine == \"x86_64\" and implementation_name == \"cpython\" and os_name == \"posix\" and platform_python_implementation == \"CPython\" and platform_system == \"Linux\"",
     "python_version == \"3.15\" and sys_platform == \"win32\" and platform_machine == \"AMD64\" and implementation_name == \"cpython\" and os_name == \"nt\" and platform_python_implementation == \"CPython\" and platform_system == \"Windows\"",
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependency-groups = [
     "build",
     "coverage",
@@ -4884,7 +4884,6 @@ command-line = [
     "--all-groups",
     "--all-extras",
     "--no-cache",
-    "--upgrade",
 ]
 input-path = "pyproject.toml"
 mode = "universal"
@@ -4896,6 +4895,6 @@ platforms = [
 
 [tool.nab.validation]
 version = 1
-all-inputs-sha256 = "e68b81e274fcfc7652a9bbde1b3ac6ed8d3c26abfdc5f6bd34c90d651b7f0637"
-selection-inputs-sha256 = "ca29d57cfb106ca0512a9cd4638a0e8e0faccd8b7adf3112c33db93e89b44cc1"
-contents-sha256 = "f1f27c3133cab0638f97214b3fd5856a8c90429eac651b0dc973989d27487a9b"
+all-inputs-sha256 = "f93c99d97fe68efb4c29278ddd86ed10d745d1c4f9694d8b8511ffdcdcf0be13"
+selection-inputs-sha256 = "068d9144b25be0751b8adeda4458cee82e6c40f7377e9dbed7e5cf4f9a20b5cf"
+contents-sha256 = "0e3da7e44c5957ea4f3d3c0b5ac83bb2cbbfb179c7c6226eab80f3dafda62c10"

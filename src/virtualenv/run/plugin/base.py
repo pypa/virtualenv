@@ -5,7 +5,6 @@ __lazy_modules__ = [
     "importlib.metadata",
 ]
 
-import sys
 from collections import OrderedDict
 from importlib.metadata import entry_points
 from typing import TYPE_CHECKING, Final
@@ -33,12 +32,8 @@ class PluginLoader:
         :returns: the plugin classes keyed by their entry point name
 
         """
-        if sys.version_info >= (3, 10):
-            # ty on Python 3.10 and 3.15 types entry_points() as object, which has no select
-            selected = list(cls.entry_points().select(group=key))  # ty: ignore[missing-attribute]
-        else:
-            # ty on Python 3.9 types entry_points() as object, which has no get
-            selected = list(cls.entry_points().get(key, []))  # ty: ignore[missing-attribute]
+        # entry_points() returns object because its concrete type varies by Python version.
+        selected = list(cls.entry_points().select(group=key))  # ty: ignore[missing-attribute]
         # Third-party packages may register entry points with the same name as virtualenv's
         # built-ins (e.g. xonsh's own `virtualenv.activate.xonsh`). Sort so built-ins are
         # inserted last into the OrderedDict, making them win on name collision.

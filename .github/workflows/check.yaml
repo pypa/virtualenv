@@ -22,7 +22,7 @@ jobs:
       contents: read
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
-      # macOS ships a 3.9 that uv would pick over downloading one; the brew legs point UV_PYTHON at Homebrew's build
+      # The brew legs point UV_PYTHON at Homebrew's build.
       UV_PYTHON_PREFERENCE: ${{ startsWith(matrix.py, 'brew@') && 'managed' || 'only-managed' }}
     strategy:
       fail-fast: false
@@ -37,10 +37,8 @@ jobs:
           - "3.12"
           - "3.11"
           - "3.10"
-          - "3.9"
           - pypy-3.11
           - pypy-3.10
-          - pypy-3.9
           - rp
         os:
           - ubuntu-24.04
@@ -63,7 +61,6 @@ jobs:
           - {os: macos-26, py: "brew@3.10"}
         exclude:
           - {os: windows-2025-vs2026, py: "pypy-3.10"}
-          - {os: windows-2025-vs2026, py: "pypy-3.9"}
     steps:
       - name: 📥 Check out code
         uses: actions/checkout@v7.0.1
@@ -345,7 +342,7 @@ jobs:
           - readme
           - tasks
           - type
-          - type-3.9
+          - type-3.10
           - upgrade
           - zipapp
         exclude:
@@ -354,7 +351,7 @@ jobs:
           - {os: windows-2025-vs2026, tox_env: readme}
           - {os: windows-2025-vs2026, tox_env: tasks}
           - {os: windows-2025-vs2026, tox_env: type}
-          - {os: windows-2025-vs2026, tox_env: type-3.9}
+          - {os: windows-2025-vs2026, tox_env: type-3.10}
     steps:
       - name: 📥 Check out code
         uses: actions/checkout@v7.0.1

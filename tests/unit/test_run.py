@@ -26,6 +26,20 @@ if TYPE_CHECKING:
     from virtualenv.run.session import Session
 
 
+@pytest.mark.parametrize("seed_args", [pytest.param([], id="seeded"), pytest.param(["--no-seed"], id="empty")])
+def test_rejects_python_39_target(tmp_path: Path, mocker: MockerFixture, seed_args: list[str]) -> None:
+    mocker.patch(
+        "virtualenv.discovery.builtin.get_interpreter",
+        autospec=True,
+        return_value=mocker.create_autospec(
+            PythonInfo, instance=True, version_info=(3, 9, 25), version_release_str="3.9"
+        ),
+    )
+    with pytest.raises(RuntimeError, match=r"requires Python 3\.10 or later to create environments, got Python 3\.9"):
+        cli_run([*seed_args, str(tmp_path / "env")])
+    assert not (tmp_path / "env").exists()
+
+
 @pytest.mark.parametrize(
     "option",
     [

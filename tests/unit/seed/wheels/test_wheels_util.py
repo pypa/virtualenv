@@ -34,7 +34,7 @@ def test_validate_normalizes_version(value: str, expected: str) -> None:
     [pytest.param("pip", id="pip"), pytest.param("setuptools", id="setuptools")],
 )
 def test_embed_wheel_below_oldest_supported_is_missing(distribution: str) -> None:
-    assert get_embed_wheel(distribution, "3.8") is None
+    assert get_embed_wheel(distribution, "3.9") is None
 
 
 def test_embed_wheel_oldest_supported_is_present() -> None:

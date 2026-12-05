@@ -158,7 +158,6 @@ class ViaGlobalRefVirtualenvBuiltin(ViaGlobalRefApi, VirtualenvBuiltin, ABC):
         finally:
             if true_system_site != self.enable_system_site_package:
                 self.enable_system_site_package = true_system_site
-        super().create()
 
     def ensure_directories(self) -> set[Path]:
         """Return the directories the environment needs.

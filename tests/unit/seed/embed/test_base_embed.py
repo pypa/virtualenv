@@ -239,11 +239,7 @@ _BUNDLED_SEEDERS: Final[list[pytest.ParameterSet]] = [
 def test_bundled_seeder_reports_reason_below_floor(
     seeder: type[BaseEmbed], at_version: Callable[[int, int], PythonInfo]
 ) -> None:
-    reason = seeder.cannot_seed(at_version(3, 8))
-    assert reason is not None
-    assert "Python 3.8" in reason
-    assert f"Python {MIN}" in reason
-    assert "--no-seed" in reason
+    assert seeder.cannot_seed(at_version(3, 9)) == f"the bundled seeder requires Python {MIN} or later, got Python 3.9"
 
 
 @pytest.mark.parametrize("seeder", _BUNDLED_SEEDERS)

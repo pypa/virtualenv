@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import codecs
 import logging
-import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, cast
 
@@ -23,7 +22,7 @@ if TYPE_CHECKING:
 @pytest.mark.skipif(not fs_supports_symlink(), reason="symlink is not supported")
 @pytest.mark.xfail(
     # https://doc.pypy.org/en/latest/install.html?highlight=symlink#download-a-pre-built-pypy
-    IS_PYPY and IS_WIN and sys.version_info[0:2] >= (3, 9),
+    IS_PYPY and IS_WIN,
     reason="symlink is not supported",
 )
 def test_ini_can_be_overwritten_by_flag(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 LOGGER: Final[logging.Logger] = logging.getLogger(__name__)  # simplint: ignore[module-variable-prefix]  # existing name
 
 
-_LOCK_STORE = {}  # simplint: ignore[missing-final]  # ty infers a different value type on Python 3.9 when annotated
+_LOCK_STORE: Final[dict[str, _CountedFileLock]] = {}
 _STORE_LOCK: Final[Lock] = Lock()
 
 

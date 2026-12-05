@@ -14,12 +14,12 @@ version is fully supported; previous patch versions work on a best effort basis.
 CPython
 =======
 
-``3.15 >= python_version >= 3.9``
+``3.15 >= python_version >= 3.10``
 
 PyPy
 ====
 
-``3.11 >= python_version >= 3.9``
+``3.11 >= python_version >= 3.10``
 
 GraalPy
 =======
@@ -100,4 +100,4 @@ macOS
 Windows
 =======
 
-- `Windows Store <https://apps.microsoft.com/search?query=python>`_ Python 3.9 and later
+- `Windows Store <https://apps.microsoft.com/search?query=python>`_ Python 3.10 and later

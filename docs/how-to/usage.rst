@@ -70,7 +70,7 @@ Specify the full path to a Python interpreter:
 
 .. code-block:: console
 
-    $ virtualenv -p /usr/bin/python3.9 venv
+    $ virtualenv -p /usr/bin/python3.10 venv
 
 Using ``--try-first-with``
 ==========================
@@ -80,9 +80,9 @@ than a rule. The interpreter at this path is checked first, but only used if it 
 
 .. code-block:: console
 
-    $ virtualenv --python ">=3.10" --try-first-with /usr/bin/python3.9 venv
+    $ virtualenv --python ">=3.11" --try-first-with /usr/bin/python3.10 venv
 
-In this example, /usr/bin/python3.9 is checked first but rejected because it does not satisfy the >=3.10 constraint.
+The ``>=3.11`` constraint excludes ``/usr/bin/python3.10``, so discovery continues past the hint.
 
 Using version managers (pyenv, mise, asdf)
 ==========================================
@@ -293,7 +293,7 @@ Set options using environment variables with the ``VIRTUALENV_`` prefix and uppe
     $ export VIRTUALENV_PYTHON=/opt/python-3.14/bin/python
 
 For multi-value options, separate values with commas or newlines. The commas inside one version specifier, such as
-``>=3.9,<3.10``, do not split it; to pass two specifiers as separate values, put each on its own line.
+``>=3.10,<3.11``, keep it on one line. To pass two specifiers as separate values, put each on its own line.
 
 Override app-data location
 ==========================
