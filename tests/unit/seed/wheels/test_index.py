@@ -541,7 +541,7 @@ def test_yanked_files_expands_tilde_in_certificate_path(
     opener.return_value.open.side_effect = URLError("offline")
     env: Final[dict[str, str]] = {
         "PIP_INDEX_URL": "https://index.invalid/simple/",
-        "PIP_CERT": f"~/{relative}",
+        "PIP_CERT": os.path.join("~", relative),
         "PIP_CONFIG_FILE": os.devnull,
     }
 
@@ -554,7 +554,7 @@ def test_yanked_files_expands_tilde_in_certificate_path(
     ("extra_env", "expected_kwargs"),
     [
         pytest.param({}, {}, id="default-ca"),
-        pytest.param({"PIP_CERT": "~/certs"}, {"capath": "certs"}, id="with-ca-dir"),
+        pytest.param({"PIP_CERT": os.path.join("~", "certs")}, {"capath": "certs"}, id="with-ca-dir"),
     ],
 )
 def test_yanked_files_loads_client_certificate(
@@ -579,7 +579,7 @@ def test_yanked_files_loads_client_certificate(
     opener.return_value.open.side_effect = URLError("offline")
     env: Final[dict[str, str]] = {
         "PIP_INDEX_URL": "https://index.invalid/simple/",
-        "PIP_CLIENT_CERT": "~/client.pem",
+        "PIP_CLIENT_CERT": os.path.join("~", "client.pem"),
         "PIP_CONFIG_FILE": os.devnull,
         **extra_env,
     }
