@@ -6,6 +6,59 @@
 
 .. towncrier release notes start
 
+.. _release-21-16-0:
+
+**********************
+ 21.16.0 (2026-12-05)
+**********************
+
+.. _release-21-16-0-added:
+
+Added
+-----
+
+- Require Python 3.10 or later to run virtualenv and create environments, matching pip's minimum. Use an older
+  virtualenv release to create Python 3.9 environments (:pr:`3789`) by :user:`gaborbernat`.
+
+.. _release-21-16-0-fixed:
+
+Fixed
+-----
+
+- A second Ctrl+C while seed packages install now exits right away; before, it could leave virtualenv hanging until
+  killed (:pr:`3775`) by :user:`gaborbernat`.
+- Keep cached wheels usable offline when several runs share app-data; before, one run could delete the embed update log
+  while another wrote it, overwrite the wheel another had just recorded, or hold back a wheel a manual upgrade had just
+  picked (:pr:`3786`) by :user:`darrenhuai` and :user:`gaborbernat`.
+- Seeding now reports a seed package for which no wheel could be acquired as a seed failure, instead of crashing with
+  ``AttributeError: 'NoneType' object has no attribute 'version_tuple'`` (:pr:`3778`) by :user:`waw666waw666` and
+  :user:`gaborbernat`.
+- Skip a ``.whl`` file whose file name version is not a valid PEP 440 version, such as ``pip-latest-py3-none-any.whl``
+  in an ``--extra-search-dir``, instead of failing seeding with ``InvalidVersion`` (:pr:`3788`) by :user:`TranHoaiPhu`
+  and :user:`gaborbernat`.
+
+.. _release-21-16-0-documentation:
+
+Documentation
+-------------
+
+- Align the :ref:`CPython support policy <compatibility-requirements>` with pip's. Maintainers may drop support for a
+  CPython release once it reaches end of life (:pr:`3789`) by :user:`gaborbernat`.
+
+.. _release-21-16-0-security:
+
+Security
+--------
+
+- With ``--copies``, the shared ``libpython`` copied into the environment now comes only from below the prefix the
+  interpreter runs from, falling back to that prefix's ``lib`` folder. The build-time ``LIBDIR`` went stale once a
+  CPython installation moved, so whoever owned the old path, such as another account's folder below ``/tmp``, could
+  supply the library the environment's interpreter loads (:pr:`3784`) by :user:`gaborbernat`.
+- With ``--venv-redirect``, an existing ``.venv`` redirect is now kept without looking up its target unless it holds a
+  single folder name that is not a symlink, the shape virtualenv writes; a path, a drive, a network share such as
+  ``\\host\share`` or ``..`` no longer gets looked up. A checkout could ship such a redirect, and on Windows looking up
+  a file on a network share signs in to that host as the current user (:pr:`3783`) by :user:`gaborbernat`.
+
 .. _release-21-15-14:
 
 ***********************
