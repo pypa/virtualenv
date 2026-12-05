@@ -70,7 +70,7 @@ class Wheel:
 
     @classmethod
     def from_path(cls, path: Path) -> Wheel | None:
-        """Parse a wheel from a path, when the file name has the parts of a wheel name.
+        """Parse a wheel from a path, when the file name has the parts and PEP 440 version of a wheel name.
 
         :param path: the path of the file
 
@@ -80,9 +80,14 @@ class Wheel:
         # https://packaging.python.org/en/latest/specifications/binary-distribution-format/#file-name-convention
         # {distribution}-{version}(-{build tag})?-{python tag}-{abi tag}-{platform tag}.whl
         min_parts: Final[int] = 5
-        if path.suffix == ".whl" and len(path.stem.split("-")) >= min_parts:
-            return cls(path)
-        return None
+        parts: Final[list[str]] = path.stem.split("-")
+        if path.suffix != ".whl" or len(parts) < min_parts:
+            return None
+        try:
+            PackagingVersion(parts[1])
+        except InvalidVersion:
+            return None
+        return cls(path)
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({self.path})"
