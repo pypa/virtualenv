@@ -52,7 +52,7 @@ def _main() -> None:
         _Shard(index, total, args.junit, args.pytest_args) for index in range(int(group), total + 1, int(groups))
     ]
     executed: Final[list[int | None]] = [shard.wait() for shard in shards]
-    if failed := [shard.label for shard, count in zip(shards, executed) if count is None]:
+    if failed := [shard.label for shard, count in zip(shards, executed, strict=False) if count is None]:
         msg = f"pytest shards failed: {', '.join(failed)}"
         raise SystemExit(msg)
     if not sum(filter(None, executed)):

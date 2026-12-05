@@ -16,7 +16,7 @@
   input from running as code. See the
   [security scope](https://github.com/pypa/virtualenv/blob/main/.github/SECURITY.md#scope).
 
-- [ ] ran tests on Python 3.9 and 3.15 (`tox run -e 3.9,3.15`)
+- [ ] ran tests on Python 3.10 and 3.15 (`tox run -e 3.10,3.15`)
 
 - [ ] linked upstream issues beside any temporary interpreter overrides
 

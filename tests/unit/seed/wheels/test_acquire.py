@@ -308,11 +308,11 @@ def download_process(mocker: MockerFixture, for_py_version: str) -> _DownloadPro
         "virtualenv.seed.wheels.acquire.Popen", autospec=True, side_effect=downloaded
     )
     process.return_value.configure_mock(**{"communicate.return_value": ("progress complete", ""), "returncode": 0})
-    download = _DownloadProcess(process, wheel, payload)
+    download = _DownloadProcess(process=process, wheel=wheel, payload=payload)
     return download
 
 
-@dataclass
+@dataclass(kw_only=True, slots=True)
 class _DownloadProcess:
     process: MockType
     wheel: Wheel

@@ -143,6 +143,21 @@ def test_zipapp_version(zipapp: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert context.value.code == 0
 
 
+def test_zipapp_rejects_python_39_host(zipapp: Path) -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import runpy, sys; sys.version_info = (3, 9, 25); runpy.run_path(sys.argv[1], run_name='__main__')",
+            str(zipapp),
+        ],
+        capture_output=True,
+        encoding="utf-8",
+        timeout=30,
+    )
+    assert (result.returncode, result.stderr.strip()) == (1, "virtualenv requires Python 3.10 or later")
+
+
 @pytest.mark.timeout(600)
 def test_zipapp_update_command(
     zipapp: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
@@ -296,8 +311,7 @@ def test_zipapp_lock_covers_supported_python() -> None:
         "marker": 'python_version >= "3.9"',
     })
 
-    assert "3.15" in versions
-    assert "3.8" not in versions
+    assert versions == ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10"]
 
 
 _LOCKED_CONTENT: Final[bytes] = b"wheel"

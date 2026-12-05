@@ -12,6 +12,7 @@ import re
 import shlex
 import sys
 from abc import ABC, abstractmethod
+from importlib.resources import files
 from typing import TYPE_CHECKING, Final
 
 from virtualenv.util.path import write_file
@@ -23,15 +24,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from virtualenv.create.creator import Creator
-
-if sys.version_info >= (3, 10):
-    from importlib.resources import files
-
-    def read_binary(module_name: str, filename: str) -> bytes:
-        return (files(module_name) / filename).read_bytes()
-
-else:
-    from importlib.resources import read_binary
 
 
 class ViaTemplateActivator(Activator, ABC):
@@ -173,6 +165,19 @@ class ViaTemplateActivator(Activator, ABC):
         raise NotImplementedError
 
 
+def read_binary(module_name: str, filename: str) -> bytes:
+    """Read an activation template from its package.
+
+    :param module_name: the activator package
+    :param filename: the template file in the package
+
+    :returns: the template contents
+
+    """
+    return (files(module_name) / filename).read_bytes()
+
+
 __all__ = [
     "ViaTemplateActivator",
+    "read_binary",
 ]

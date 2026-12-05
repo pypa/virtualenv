@@ -17,9 +17,13 @@ if TYPE_CHECKING:
     from typing import Self
 
 ABS_HERE: Final[str] = os.path.realpath(os.path.dirname(__file__))
+_MIN_PYTHON: Final[str] = "3.10"
 
 
 def _run() -> None:
+    if sys.version_info[:2] < tuple(int(part) for part in _MIN_PYTHON.split(".")):
+        msg = f"virtualenv requires Python {_MIN_PYTHON} or later"
+        raise SystemExit(msg)
     with VersionedFindLoad():
         # must import inside VersionedFindLoad, so the zipapp finders are active
         from virtualenv.__main__ import run as run_virtualenv  # ruff:ignore[import-outside-top-level]
@@ -38,7 +42,7 @@ class _VersionPlatformSelect:
     def _load(self, of_file: str) -> dict[str, str]:
         version = ".".join(str(i) for i in sys.version_info[0:2])
         per_version = json.loads(self.get_data(of_file).decode())
-        all_platforms = per_version[version] if version in per_version else per_version["3.9"]
+        all_platforms = per_version[version] if version in per_version else per_version[_MIN_PYTHON]
         content = all_platforms.get("==any", {})  # start will all platforms
         not_us = f"!={sys.platform}"
         for key, value in all_platforms.items():  # now override that with not platform

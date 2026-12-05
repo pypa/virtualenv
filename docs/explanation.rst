@@ -86,14 +86,13 @@ target are the same interpreter.
 Host interpreter
 ================
 
-virtualenv requires CPython or PyPy **3.9 or later** as the host interpreter. This is enforced by ``requires-python >=
-3.9`` in the package metadata.
+virtualenv requires CPython or PyPy **3.10 or later** as the host interpreter. The package metadata declares
+``requires-python = ">=3.10"``.
 
 Target interpreter
 ==================
 
-The target interpreter can differ from the host. virtualenv can create virtual environments for any Python interpreter
-it can discover on the system, provided a matching creator exists.
+The target interpreter can differ from the host. It must implement Python 3.10 or later and have a matching creator.
 
 .. list-table::
     :header-rows: 1
@@ -104,11 +103,11 @@ it can discover on the system, provided a matching creator exists.
       - Notes
     - - CPython
       - Linux, macOS, Windows
-      - 3.9+. Free-threaded builds supported on 3.13+. Includes macOS framework, Homebrew, Microsoft Store, and Windows
+      - 3.10+. Free-threaded builds supported on 3.13+. Includes macOS framework, Homebrew, Microsoft Store, and Windows
         debug build support.
     - - PyPy
       - Linux, macOS, Windows
-      - 3.9+.
+      - 3.10+.
     - - GraalPy
       - Linux, macOS, Windows
       - 24.1+. Minimal test coverage, marked experimental.
@@ -116,10 +115,8 @@ it can discover on the system, provided a matching creator exists.
       - Linux, macOS, Windows
       - Minimal test coverage, marked experimental.
 
-Seed packages (``pip``, ``setuptools``) are bundled for CPython 3.9 through 3.16. A target newer than the highest
-bundled version reuses the newest bundle. A target older than the oldest bundled version has no compatible bundled
-wheel, so the bundled seeders refuse it before the environment is created; pass ``--no-seed`` for an empty environment,
-or select a seeder that ships wheels for that version.
+Seed packages (``pip``, ``setuptools``) are bundled for CPython 3.10 through 3.16. A target newer than the highest
+bundled version reuses the newest bundle.
 
 **********************
  How virtualenv works

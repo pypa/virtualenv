@@ -4,6 +4,7 @@ __lazy_modules__ = [
     "collections",
     "virtualenv.create.describe",
     "virtualenv.create.via_global_ref.builtin.builtin_way",
+    "virtualenv.seed.wheels.embed",
 ]
 
 from collections import OrderedDict, defaultdict
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, NamedTuple, NoReturn
 
 from virtualenv.create.describe import Describe
 from virtualenv.create.via_global_ref.builtin.builtin_way import VirtualenvBuiltin
+from virtualenv.seed.wheels.embed import MIN, OLDEST_SUPPORTED
 
 from .base import ComponentBuilder
 
@@ -49,9 +51,16 @@ class CreatorSelector(ComponentBuilder):
 
         :returns: the creators and their metadata
 
-        :raises RuntimeError: when a creator uses the reserved builtin name or no creator can handle the interpreter
+        :raises RuntimeError: when the interpreter is too old, a creator uses the reserved builtin name, or no creator
+            can handle the interpreter
 
         """
+        if interpreter.version_info[:2] < OLDEST_SUPPORTED:
+            msg = (
+                f"virtualenv requires Python {MIN} or later to create environments, "
+                f"got Python {interpreter.version_release_str}"
+            )
+            raise RuntimeError(msg)
         key_to_class, key_to_meta, builtin_key, describe = OrderedDict(), {}, None, None
         errors = defaultdict(list)
         for key, creator_class in cls.options("virtualenv.create").items():

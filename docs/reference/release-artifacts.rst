@@ -136,10 +136,8 @@ Zipapp SBOM
  Embedded wheel advisories
 ***************************
 
-Only Python 3.9 environments receive the embedded ``pip`` 26.0.1 and ``setuptools`` 82.0.1, and both versions have
-published advisories that a scanner reading the SBOMs reports. ``pip`` 26.1 and ``setuptools`` 83 and later require
-Python 3.10, so ``--pip`` and ``--setuptools`` cannot pick a fixed version for Python 3.9; create environments for
-Python 3.10 or newer to avoid them.
+Some older virtualenv releases embed ``pip`` 26.0.1 and ``setuptools`` 82.0.1 for Python 3.9. Both wheels have published
+advisories. Use Python 3.10 or later to create environments with newer versions of both packages.
 
 ***********************
  Build reproducibility

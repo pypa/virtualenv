@@ -47,7 +47,7 @@ if TYPE_CHECKING:
 
 _HERE: Final[Path] = Path(__file__).parent.absolute()
 
-_VERSIONS: Final[tuple[str, ...]] = tuple(f"3.{i}" for i in range(15, 8, -1))
+_VERSIONS: Final[tuple[str, ...]] = tuple(f"3.{i}" for i in range(15, 9, -1))
 _LOCK: Final[Path] = _HERE.parent / "pylock.zipapp.toml"
 
 
@@ -76,12 +76,12 @@ def _get_wheels_for_support_versions(
 ) -> dict[str, dict[str, dict[str, WheelForVersion]]]:
     packages: defaultdict[str, dict[str, dict[str, WheelForVersion]]] = defaultdict(lambda: {"==any": {}})
     wheel = _build_virtualenv_wheel(folder) if wheel_dir is None else next(wheel_dir.glob("virtualenv-*.whl"))
-    packages["virtualenv"]["==any"][wheel.name] = WheelForVersion(wheel, list(_VERSIONS))
+    packages["virtualenv"]["==any"][wheel.name] = WheelForVersion(wheel=wheel, versions=list(_VERSIONS))
     for package in tomllib.loads(_LOCK.read_text(encoding="utf-8"))["packages"]:
         if not (versions := python_versions_for(package)):
             continue
         wheel = _download_locked_wheel(package, folder if wheel_cache is None else wheel_cache)
-        packages[package["name"]]["==any"][wheel.name] = WheelForVersion(wheel, versions)
+        packages[package["name"]]["==any"][wheel.name] = WheelForVersion(wheel=wheel, versions=versions)
     for name, platforms in packages.items():
         for wheel_name, wheel_for_version in platforms["==any"].items():
             sys.stdout.write(f"{name}: {wheel_name} for {' '.join(wheel_for_version.versions)}\n")
@@ -165,7 +165,7 @@ def python_versions_for(package: LockedPackage) -> list[str]:
     return versions
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True, slots=True)
 class WheelForVersion:
     wheel: Path
     versions: list[str]
