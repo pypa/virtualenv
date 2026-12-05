@@ -272,8 +272,22 @@ def _handlers(settings: Mapping[str, str]) -> list[BaseHandler]:
     handlers: Final[list[BaseHandler]] = []
     if proxy := settings.get("proxy"):
         handlers.append(ProxyHandler({"http": proxy, "https": proxy}))
-    if cert := settings.get("cert"):
-        handlers.append(HTTPSHandler(context=ssl.create_default_context(cafile=cert)))
+    cert = settings.get("cert")
+    client_cert = settings.get("client-cert")
+    if cert or client_cert:
+        if cert:
+            cert_path = os.path.expanduser(cert)
+            context = (
+                ssl.create_default_context(capath=cert_path)
+                if os.path.isdir(cert_path)
+                else ssl.create_default_context(cafile=cert_path)
+            )
+        else:
+            context = ssl.create_default_context()
+        if client_cert:
+            # an empty password rejects encrypted keys instead of blocking on a stdin prompt
+            context.load_cert_chain(os.path.expanduser(client_cert), password="")
+        handlers.append(HTTPSHandler(context=context))
     return handlers
 
 
