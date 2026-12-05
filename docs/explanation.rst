@@ -92,7 +92,8 @@ virtualenv requires CPython or PyPy **3.10 or later** as the host interpreter. T
 Target interpreter
 ==================
 
-The target interpreter can differ from the host. It must implement Python 3.10 or later and have a matching creator.
+The target interpreter can differ from the host. It must implement Python 3.10 or later and have a matching creator,
+unless a creator plugin supports an older one.
 
 .. list-table::
     :header-rows: 1
