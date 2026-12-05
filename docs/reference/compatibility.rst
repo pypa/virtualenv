@@ -36,9 +36,14 @@ Python 3.14.
  Support policy
 ****************
 
+For CPython, virtualenv follows `pip's Python support policy
+<https://pip.pypa.io/en/stable/development/release-process/#python-support-policy>`_ for both host and target
+interpreters.
+
 - **New versions** are added close to their release date, typically during the beta phase.
-- **Old versions** are dropped 18 months after `CPython EOL <https://devguide.python.org/versions/>`_, giving users
-  plenty of time to migrate.
+- **Supported versions** include CPython releases still maintained upstream. After `end of life
+  <https://devguide.python.org/versions/>`_, maintainers may extend support based on usage, compatibility with seed
+  packages and runtime dependencies, and maintenance cost.
 
 **************************
  Version support timeline
