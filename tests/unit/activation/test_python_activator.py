@@ -256,7 +256,6 @@ def test_python(raise_on_non_source_class, activation_tester) -> None:
                 extension="py",
                 non_source_fail_message="You must use import runpy; runpy.run_path(this_file)",
             )
-            self.unix_line_ending = not IS_WIN
 
         def env(self, tmp_path):
             env = os.environ.copy()
