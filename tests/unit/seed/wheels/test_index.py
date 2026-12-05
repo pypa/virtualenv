@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import json
 import os
+import ssl
 import sys
 from base64 import b64encode
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from typing import TYPE_CHECKING, Final, NamedTuple, NoReturn
 from urllib.error import URLError
+from urllib.request import HTTPSHandler
 
 import pytest
 
@@ -494,6 +496,51 @@ def test_yanked_files_takes_the_password_for_a_url_user_from_netrc(server: _Serv
     assert result == {"pip-2.0-py3-none-any.whl"}
 
 
+@pytest.mark.parametrize(
+    ("tls_env", "context_kwargs", "client_certs"),
+    [
+        pytest.param({"PIP_CERT": os.path.join("~", "certs")}, {"capath": "certs"}, [], id="ca-directory"),
+        pytest.param({"PIP_CERT": os.path.join("~", "ca.pem")}, {"cafile": "ca.pem"}, [], id="ca-file"),
+        pytest.param({"PIP_CLIENT_CERT": os.path.join("~", "client.pem")}, {}, ["client.pem"], id="client-cert"),
+        pytest.param(
+            {"PIP_CERT": os.path.join("~", "certs"), "PIP_CLIENT_CERT": os.path.join("~", "client.pem")},
+            {"capath": "certs"},
+            ["client.pem"],
+            id="client-cert-with-ca-directory",
+        ),
+    ],
+)
+def test_yanked_files_builds_the_tls_context_from_pip_settings(
+    tmp_path: Path,
+    mocker: MockerFixture,
+    tls_env: dict[str, str],
+    context_kwargs: dict[str, str],
+    client_certs: list[str],
+) -> None:
+    (tmp_path / "certs").mkdir()
+    (tmp_path / "ca.pem").touch()
+    (tmp_path / "client.pem").touch()
+    mocker.patch.dict(os.environ, {"HOME": str(tmp_path), "USERPROFILE": str(tmp_path)})
+    context: Final[MockType] = mocker.create_autospec(ssl.SSLContext, instance=True)
+    create_context: Final[MockType] = mocker.patch(
+        "virtualenv.seed.wheels.index.ssl.create_default_context", autospec=True, return_value=context
+    )
+    opener: Final[MockType] = mocker.patch("virtualenv.seed.wheels.index.build_opener", autospec=True)
+    opener.return_value.open.side_effect = URLError("offline")
+    env: Final[dict[str, str]] = {
+        "PIP_INDEX_URL": "https://index.invalid/simple/",
+        "PIP_CONFIG_FILE": os.devnull,
+        **tls_env,
+    }
+
+    assert yanked_files("pip", env) is None
+    create_context.assert_called_once_with(**{key: str(tmp_path / name) for key, name in context_kwargs.items()})
+    assert context.load_cert_chain.call_args_list == [
+        mocker.call(str(tmp_path / name), password="") for name in client_certs
+    ]
+    assert any(isinstance(handler, HTTPSHandler) for handler in opener.call_args.args)
+
+
 class _Failure(NamedTuple):
     # values may name {url} (the loopback index), {tmp} (a scratch folder) and {tmp_uri} (that folder as a file URI)
     env: dict[str, str]
@@ -535,6 +582,13 @@ class _Failure(NamedTuple):
                 (("bundle.pem", b"not a certificate"),),
             ),
             id="certificate-bundle-invalid",
+        ),
+        pytest.param(
+            _Failure(
+                {"PIP_CLIENT_CERT": "{tmp}/client.pem"},
+                (("client.pem", b"not a certificate"),),
+            ),
+            id="client-certificate-invalid",
         ),
         pytest.param(
             _Failure({}, page=_Page(200, {"Content-Type": "text/html", "Content-Length": "100"}, b"<a")),
