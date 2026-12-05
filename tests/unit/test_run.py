@@ -351,3 +351,9 @@ def test_missing_option_value_precedes_interpreter_query(tmp_path: Path, option:
 def test_component_option_before_discovery_option(tmp_path: Path, leading: list[str], trailing: list[str]) -> None:
     session: Final[Session] = session_via_cli([*leading, str(tmp_path / "env"), *trailing])
     assert session.creator.dest == tmp_path / "env"
+
+
+def test_session_via_cli_accepts_tuple_args(tmp_path: Path) -> None:
+    args: tuple[str, ...] = ("--no-seed", str(tmp_path / "env"))
+    session: Final[Session] = session_via_cli(args)
+    assert session.creator.dest == tmp_path / "env"

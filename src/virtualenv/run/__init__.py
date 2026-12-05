@@ -38,13 +38,13 @@ from .session import Session as Session
 
 if TYPE_CHECKING:
     from argparse import Action
-    from collections.abc import MutableMapping
+    from collections.abc import MutableMapping, Sequence
 
     from .plugin.base import ComponentBuilder
 
 
 def cli_run(
-    args: list[str],
+    args: Sequence[str],
     options: VirtualEnvOptions | None = None,
     # setup_logging keeps its default for existing callers
     setup_logging: bool = True,  # ruff:ignore[boolean-default-value-positional-argument]
@@ -69,7 +69,7 @@ def cli_run(
 
 
 def session_via_cli(
-    args: list[str],
+    args: Sequence[str],
     options: VirtualEnvOptions | None = None,
     # setup_logging keeps its default for existing callers
     setup_logging: bool = True,  # ruff:ignore[boolean-default-value-positional-argument]
@@ -116,7 +116,7 @@ def session_via_cli(
 
 
 def build_parser(
-    args: list[str] | None = None,
+    args: Sequence[str] | None = None,
     options: VirtualEnvOptions | None = None,
     # setup_logging keeps its default for existing callers
     setup_logging: bool = True,  # ruff:ignore[boolean-default-value-positional-argument]
@@ -166,7 +166,7 @@ def build_parser(
     return parser, elements
 
 
-def _validate_option_values(args: list[str] | None) -> None:
+def _validate_option_values(args: Sequence[str] | None) -> None:
     # Staged parsing can act on later options before noticing that an earlier option lacks its value.
     # This parser covers only early options, so its usage text would misdescribe the command.
     parser: Final[ArgumentParser] = ArgumentParser(prog="virtualenv", add_help=False, usage=SUPPRESS)
@@ -207,7 +207,7 @@ def add_version_flag(parser: VirtualEnvConfigParser) -> None:
     )
 
 
-def _do_report_setup(parser: VirtualEnvConfigParser, args: list[str] | None, setup_logging: bool) -> None:
+def _do_report_setup(parser: VirtualEnvConfigParser, args: Sequence[str] | None, setup_logging: bool) -> None:
     level_map = ", ".join(f"{logging.getLevelName(line)}={c}" for c, line in sorted(LEVELS.items()))
     msg = "verbosity = verbose - quiet, default {}, mapping => {}"
     verbosity_group = parser.add_argument_group(
@@ -227,7 +227,7 @@ def _do_report_setup(parser: VirtualEnvConfigParser, args: list[str] | None, set
 
 
 def load_app_data(
-    args: list[str] | None, parser: VirtualEnvConfigParser, options: VirtualEnvOptions | None
+    args: Sequence[str] | None, parser: VirtualEnvConfigParser, options: VirtualEnvOptions | None
 ) -> VirtualEnvOptions:
     """Add the app data options and return the options with the app data folder set.
 
@@ -285,7 +285,7 @@ def handle_extra_commands(options: VirtualEnvOptions) -> None:
         raise SystemExit(result)
 
 
-def build_parser_only(args: list[str] | None = None) -> VirtualEnvConfigParser:
+def build_parser_only(args: Sequence[str] | None = None) -> VirtualEnvConfigParser:
     """Used to provide a parser for the doc generation.
 
     :param args: the command line arguments to parse the configuration with
