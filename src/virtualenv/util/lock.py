@@ -10,7 +10,7 @@ from abc import ABC, abstractmethod
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from threading import Lock, RLock
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, cast
 
 from filelock import FileLock, Timeout
 
@@ -89,21 +89,20 @@ class ReentrantFileLock(PathLockBase):
     """
 
     def __init__(self, folder: str | Path) -> None:
-        self._locks: list[_CountedFileLock] = []
         super().__init__(folder)
+        self._lock: _CountedFileLock | None = None
 
     def __del__(self) -> None:
-        while self._locks:
-            self._del_lock(self._locks.pop())
+        if self._lock is not None:
+            self._del_lock(self._lock)
 
     @staticmethod
-    def _del_lock(lock: _CountedFileLock | None) -> None:
-        if lock is not None:
-            with _STORE_LOCK:
-                if lock.users > 0:
-                    lock.users -= 1
-                if lock.users == 0 and _LOCK_STORE.get(lock.lock_file) is lock:
-                    del _LOCK_STORE[lock.lock_file]
+    def _del_lock(lock: _CountedFileLock) -> None:
+        # only the store lock, never thread_safe, which a holder keeps while it takes the store lock for a nested key
+        with _STORE_LOCK:
+            lock.users -= 1
+            if lock.users == 0:
+                del _LOCK_STORE[lock.lock_file]
 
     def __enter__(self) -> None:
         lock = self._create_lock()
@@ -112,7 +111,7 @@ class ReentrantFileLock(PathLockBase):
         except BaseException:
             self._del_lock(lock)
             raise
-        self._locks.append(lock)
+        self._lock = lock
 
     def _create_lock(self, name: str = "") -> _CountedFileLock:
         lock_file = str(self.path / f"{name}.lock")
@@ -143,11 +142,11 @@ class ReentrantFileLock(PathLockBase):
     def __exit__(
         self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: TracebackType | None
     ) -> None:
-        lock = self._locks.pop()
-        try:
-            self._release(lock)
-        finally:
-            self._del_lock(lock)
+        # _lock is set by __enter__, so it is not None when __exit__ runs
+        lock = cast("_CountedFileLock", self._lock)
+        self._lock = None
+        self._release(lock)
+        self._del_lock(lock)
 
     @staticmethod
     def _release(lock: _CountedFileLock) -> None:

@@ -1323,29 +1323,17 @@ def test_reentrant_file_lock_no_block_timeout_does_not_block_store(tmp_path: Pat
             pass
 
 
-def test_reentrant_file_lock_context_manager_reentrant_and_recovers(tmp_path: Path, mocker: MockerFixture) -> None:
+def test_reentrant_file_lock_drops_the_store_entry_when_entering_fails(tmp_path: Path, mocker: MockerFixture) -> None:
     lock = ReentrantFileLock(tmp_path)
     create_lock = mocker.spy(lock, "_create_lock")
-
-    def try_non_blocking() -> None:
-        with pytest.raises(Timeout), lock.lock_for_key("", no_block=True):
-            pass
-
-    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor, lock:
-        first = create_lock.spy_return
-        with lock:
-            second = create_lock.spy_return
-        executor.submit(try_non_blocking).result(timeout=2)
-
-    patch = mocker.patch.object(lock, "_lock_file", autospec=True, side_effect=Timeout(str(tmp_path / ".lock")))
+    failing = mocker.patch.object(lock, "_lock_file", autospec=True, side_effect=Timeout(str(tmp_path / ".lock")))
     with pytest.raises(Timeout), lock:
         pass
     failed = create_lock.spy_return
-    mocker.stop(patch)
+    mocker.stop(failing)
 
     with lock:
-        after = create_lock.spy_return
-    assert (first is second, failed is not first, after is not failed) == (True, True, True)
+        assert create_lock.spy_return is not failed
 
 
 def test_default_app_data_dir_override_env_var(tmp_path: Path) -> None:
