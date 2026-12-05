@@ -82,7 +82,7 @@ def test_xonsh_restores_pythonhome_without_exported_sentinel(
     session: Final[Session] = cli_run([str(tmp_path / "env"), "--no-seed", "--activators", "xonsh"])
     activate: Final[Path] = session.creator.bin_dir / "activate.xsh"
     script: Final[str] = (
-        f'import json\n{prelude}source "{activate}"\n'
+        f"import json\n{prelude}source @({str(activate)!a})\n"
         "print(json.dumps(__xonsh__.env.get('_OLD_VIRTUAL_PYTHONHOME')))\n"
         "print(json.dumps(__xonsh__.env.get('PYTHONHOME')))\ndeactivate\n"
         "print(json.dumps(__xonsh__.env.get('PYTHONHOME')))\n"
@@ -251,11 +251,14 @@ def test_xonsh_deactivate_restores_pydoc_alias(
         cli_run([str(tmp_path / env), "--no-seed", "--activators", "xonsh"]).creator.bin_dir / "activate.xsh"
         for env in envs
     ]
+    # aliases.get() expands echo to cmd.exe on Windows.
     script: Final[str] = (
-        prelude + "".join(f'source "{path}"\n' for path in activations) + 'deactivate\nprint(aliases.get("pydoc"))\n'
+        prelude
+        + "".join(f"source @({str(path)!a})\n" for path in activations)
+        + "print(aliases['pydoc'])\ndeactivate\nprint(aliases['pydoc'] if 'pydoc' in aliases else None)\n"
     )
 
-    assert xonsh(script).strip() == expected
+    assert xonsh(script).splitlines() == ["['python', '-m', 'pydoc']", expected]
 
 
 @_NEEDS_XONSH
@@ -264,7 +267,7 @@ def test_xonsh_deactivate_keeps_chained_pydoc_alias(tmp_path: Path, xonsh: _Xons
     script = (
         'aliases["viewer"] = ["echo", "before"]\n'
         'aliases["pydoc"] = ["viewer", "docs"]\n'
-        f'source "{session.creator.bin_dir / "activate.xsh"}"\n'
+        f"source @({str(session.creator.bin_dir / 'activate.xsh')!a})\n"
         "deactivate\n"
         'aliases["viewer"] = ["echo", "after"]\n'
         "pydoc\n"
@@ -283,15 +286,18 @@ def test_xonsh_switch_restores_unset_tk_libraries(tmp_path: Path, xonsh: _Xonsh)
         session.creator.interpreter.tcl_lib = library
         session.creator.interpreter.tk_lib = library
         activations.extend(XonshActivator(VirtualEnvOptions(prompt=None)).generate(session.creator))
+    print_libraries = "print(json.dumps([__xonsh__.env.get('TCL_LIBRARY'), __xonsh__.env.get('TK_LIBRARY')]))\n"
     script: Final[str] = (
         "import json\n"
         "__xonsh__.env.pop('TCL_LIBRARY', None)\n"
         "__xonsh__.env.pop('TK_LIBRARY', None)\n"
-        f'source "{activations[0]}"\n'
-        f'source "{activations[1]}"\n'
-        "print(json.dumps([__xonsh__.env.get('TCL_LIBRARY'), __xonsh__.env.get('TK_LIBRARY')]))\n"
+        f"source @({str(activations[0])!a})\n{print_libraries}"
+        f"source @({str(activations[1])!a})\n{print_libraries}"
     )
-    assert json.loads(xonsh(script)) == [None, None]
+    assert [json.loads(line) for line in xonsh(script).splitlines()] == [
+        ["/test/library", "/test/library"],
+        [None, None],
+    ]
 
 
 @_NEEDS_XONSH
