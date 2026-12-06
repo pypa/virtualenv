@@ -51,8 +51,7 @@ class CreatorSelector(ComponentBuilder):
 
         :returns: the creators and their metadata
 
-        :raises RuntimeError: when the interpreter is too old, a creator uses the reserved builtin name, or no creator
-            can handle the interpreter
+        :raises RuntimeError: when a creator uses the reserved builtin name, or no creator can handle the interpreter
 
         """
         # virtualenv's own creators need a supported Python; a creator plugin decides for an older one itself
@@ -63,6 +62,8 @@ class CreatorSelector(ComponentBuilder):
             if key == "builtin":
                 msg = "builtin creator is a reserved name"
                 raise RuntimeError(msg)
+            if describe is None and issubclass(creator_class, Describe) and creator_class.can_describe(interpreter):
+                describe = creator_class
             if too_old and creator_class.__module__.startswith("virtualenv."):
                 continue
             # plugin classes come from entry points, which ty sees as type
@@ -72,8 +73,6 @@ class CreatorSelector(ComponentBuilder):
                     errors[meta.error].append(creator_class)
                 elif cls._add_creator(key, creator_class, meta, key_to_class, key_to_meta):
                     builtin_key = key
-            if describe is None and issubclass(creator_class, Describe) and creator_class.can_describe(interpreter):
-                describe = creator_class
         if not key_to_meta:
             if too_old:
                 msg = (

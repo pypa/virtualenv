@@ -93,7 +93,8 @@ Target interpreter
 ==================
 
 The target interpreter can differ from the host. It must implement Python 3.10 or later and have a matching creator,
-unless a creator plugin supports an older one.
+unless a creator plugin supports an older one. The bundled seeder still needs 3.10, so such a target also needs a seeder
+plugin or ``--no-seed``.
 
 .. list-table::
     :header-rows: 1
