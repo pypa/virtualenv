@@ -5,11 +5,13 @@ from typing import TYPE_CHECKING
 from .base import PluginLoader
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from virtualenv.config.cli.parser import VirtualEnvConfigParser
     from virtualenv.discovery.discover import Discover
 
 
-def get_discover(parser: VirtualEnvConfigParser, args: list[str] | None) -> Discover:
+def get_discover(parser: VirtualEnvConfigParser, args: Sequence[str] | None) -> Discover:
     """Return the discovery of the interpreter, chosen from the installed discovery plugins.
 
     :param parser: the parser to add the discovery options to
