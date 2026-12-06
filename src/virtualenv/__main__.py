@@ -8,7 +8,7 @@ from time import perf_counter
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
-    from collections.abc import MutableMapping
+    from collections.abc import MutableMapping, Sequence
 
     from virtualenv.config.cli.parser import VirtualEnvOptions
     from virtualenv.run.session import Session
@@ -33,7 +33,9 @@ def _run_as_module() -> None:
 
 
 def run(
-    args: list[str] | None = None, options: VirtualEnvOptions | None = None, env: MutableMapping[str, str] | None = None
+    args: Sequence[str] | None = None,
+    options: VirtualEnvOptions | None = None,
+    env: MutableMapping[str, str] | None = None,
 ) -> None:
     env = os.environ if env is None else env
     start = perf_counter()
@@ -90,7 +92,7 @@ class LogSession:  # simplint: ignore[unexported-public-name]  # existing import
         return "\n".join(lines)
 
 
-def run_with_catch(args: list[str] | None = None, env: MutableMapping[str, str] | None = None) -> None:
+def run_with_catch(args: Sequence[str] | None = None, env: MutableMapping[str, str] | None = None) -> None:
     # deferred so the parser module loads only for the entry point
     from virtualenv.config.cli.parser import VirtualEnvOptions  # ruff:ignore[import-outside-top-level]
 
