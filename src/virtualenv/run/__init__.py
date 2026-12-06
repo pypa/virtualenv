@@ -38,7 +38,7 @@ from .session import Session as Session
 
 if TYPE_CHECKING:
     from argparse import Action
-    from collections.abc import MutableMapping, Sequence
+    from collections.abc import Mapping, Sequence
 
     from .plugin.base import ComponentBuilder
 
@@ -48,7 +48,7 @@ def cli_run(
     options: VirtualEnvOptions | None = None,
     # setup_logging keeps its default for existing callers
     setup_logging: bool = True,  # ruff:ignore[boolean-default-value-positional-argument]
-    env: MutableMapping[str, str] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> Session:
     """Create a virtual environment given some command line interface arguments.
 
@@ -73,7 +73,7 @@ def session_via_cli(
     options: VirtualEnvOptions | None = None,
     # setup_logging keeps its default for existing callers
     setup_logging: bool = True,  # ruff:ignore[boolean-default-value-positional-argument]
-    env: MutableMapping[str, str] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> Session:
     """Create a virtualenv session, the same as cli_run but without performing the creation.
 
@@ -120,7 +120,7 @@ def build_parser(
     options: VirtualEnvOptions | None = None,
     # setup_logging keeps its default for existing callers
     setup_logging: bool = True,  # ruff:ignore[boolean-default-value-positional-argument]
-    env: MutableMapping[str, str] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> tuple[VirtualEnvConfigParser, list[ComponentBuilder]]:
     """Build the command line parser, with the options and the component options of every plugin.
 

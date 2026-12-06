@@ -29,6 +29,8 @@ from .periodic_update import UnverifiedWheelError, add_wheel_to_update_log, veri
 from .util import Version, Wheel, discover_wheels
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from virtualenv.app_data.base import AppData
 
 LOGGER: Final[logging.Logger] = logging.getLogger(__name__)  # simplint: ignore[module-variable-prefix]  # existing name
@@ -65,7 +67,7 @@ def get_wheel(  # ruff:ignore[too-many-arguments]
     download: bool,
     app_data: AppData,
     do_periodic_update: bool,
-    env: dict[str, str],
+    env: Mapping[str, str],
 ) -> Wheel | None:
     """Get a wheel with the given distribution-version-for_py_version trio, by using the extra search dir + download.
 
@@ -125,7 +127,7 @@ def download_wheel(  # ruff:ignore[too-many-arguments]
     search_dirs: list[Path],
     app_data: AppData,
     to_folder: Path,
-    env: dict[str, str],
+    env: Mapping[str, str],
 ) -> Wheel:
     """Download one wheel into a private staging directory and move it into ``to_folder`` once it checks out.
 
@@ -229,7 +231,7 @@ def _check_version_spec(version_spec: str | None) -> None:
 
 
 def pip_wheel_env_run(
-    search_dirs: list[Path], app_data: AppData, env: dict[str, str], for_py_version: str | None = None
+    search_dirs: list[Path], app_data: AppData, env: Mapping[str, str], for_py_version: str | None = None
 ) -> dict[str, str]:
     """Build the environment that runs pip from the cached wheels, with the options that keep it offline.
 
@@ -243,7 +245,7 @@ def pip_wheel_env_run(
     :raises RuntimeError: when the embedded pip cannot be found or does not support the Python version
 
     """
-    env = env.copy()
+    env = dict(env)
     env.update({
         "PIP_USE_WHEEL": "1",
         "PIP_USER": "0",

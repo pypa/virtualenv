@@ -48,7 +48,7 @@ from .base_embed import BaseEmbed
 from .via_app_data.pip_install.base import EntryPointConfig, encodes_as_utf8, needs_shell_shebang, shell_shebang
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Mapping
     from types import FrameType
 
     from virtualenv.config.cli.parser import VirtualEnvOptions
@@ -226,7 +226,7 @@ class PipInvoke(BaseEmbed):
                         entry.unlink()
 
     @staticmethod
-    def _execute(cmd: list[str], env: dict[str, str]) -> None:
+    def _execute(cmd: list[str], env: Mapping[str, str]) -> None:
         logging.getLogger(__name__).debug("pip seed by running: %s", LogCmd(cmd, env))
         with PipInvoke._capture_sigint() as interrupts:
             process: Final[Popen[bytes]] = Popen(cmd, env=env)
