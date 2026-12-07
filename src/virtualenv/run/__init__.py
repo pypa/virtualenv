@@ -23,6 +23,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from virtualenv.app_data import make_app_data as make_app_data
+from virtualenv.config.cli.parser import VersionAction
 from virtualenv.config.cli.parser import VirtualEnvConfigParser as VirtualEnvConfigParser
 from virtualenv.config.cli.parser import VirtualEnvOptions as VirtualEnvOptions
 from virtualenv.report import LEVELS as LEVELS
@@ -201,8 +202,8 @@ def add_version_flag(parser: VirtualEnvConfigParser) -> None:
 
     parser.add_argument(
         "--version",
-        action="version",
-        version=f"%(prog)s {__version__} from {virtualenv.__file__}",
+        action=VersionAction,
+        version=f"{parser.prog} {__version__} from {virtualenv.__file__}",
         help="display the version of the virtualenv package and its location, then exit",
     )
 

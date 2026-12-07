@@ -241,7 +241,7 @@ def test_help(capsys) -> None:
     assert out
 
 
-def test_version(capsys) -> None:
+def test_version(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as context:
         cli_run(args=["--version"])
     assert context.value.code == 0
@@ -249,11 +249,35 @@ def test_version(capsys) -> None:
     content, err = capsys.readouterr()
     assert not err
 
-    assert __version__ in content
     # the package file is read for the version check, so the import waits until here
     import virtualenv  # ruff:ignore[import-outside-top-level]
 
-    assert virtualenv.__file__ in content.replace("\n", "")
+    assert content == f"virtualenv {__version__} from {virtualenv.__file__}\n"
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        pytest.param(
+            "/Users/me/my  tools/.local/pipx/venvs/virtualenv/lib/python3.15/site-packages/virtualenv/__init__.py",
+            id="wider-than-terminal",
+        ),
+        pytest.param("/opt/50%done/virtualenv/__init__.py", id="percent"),
+    ],
+)
+def test_version_prints_location_as_is(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, location: str
+) -> None:
+    mocker.patch(
+        "virtualenv.config.cli.parser.shutil.get_terminal_size", autospec=True, return_value=os.terminal_size((40, 24))
+    )
+    monkeypatch.setattr("virtualenv.__file__", location)
+
+    with pytest.raises(SystemExit) as context:
+        cli_run(args=["--version"])
+
+    assert context.value.code == 0
+    assert capsys.readouterr() == (f"virtualenv {__version__} from {location}\n", "")
 
 
 @pytest.mark.parametrize(("on", "records"), [pytest.param(True, False, id="on"), pytest.param(False, True, id="off")])
