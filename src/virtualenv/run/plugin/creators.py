@@ -4,7 +4,6 @@ __lazy_modules__ = [
     "collections",
     "virtualenv.create.describe",
     "virtualenv.create.via_global_ref.builtin.builtin_way",
-    "virtualenv.seed.wheels.embed",
 ]
 
 from collections import OrderedDict, defaultdict
@@ -12,7 +11,6 @@ from typing import TYPE_CHECKING, NamedTuple, NoReturn
 
 from virtualenv.create.describe import Describe
 from virtualenv.create.via_global_ref.builtin.builtin_way import VirtualenvBuiltin
-from virtualenv.seed.wheels.embed import MIN, OLDEST_SUPPORTED
 
 from .base import ComponentBuilder
 
@@ -54,18 +52,12 @@ class CreatorSelector(ComponentBuilder):
         :raises RuntimeError: when a creator uses the reserved builtin name, or no creator can handle the interpreter
 
         """
-        # virtualenv's own creators need a supported Python; a creator plugin decides for an older one itself
-        too_old = interpreter.version_info[:2] < OLDEST_SUPPORTED
         key_to_class, key_to_meta, builtin_key, describe = OrderedDict(), {}, None, None
         errors = defaultdict(list)
         for key, creator_class in cls.options("virtualenv.create").items():
             if key == "builtin":
                 msg = "builtin creator is a reserved name"
                 raise RuntimeError(msg)
-            if describe is None and issubclass(creator_class, Describe) and creator_class.can_describe(interpreter):
-                describe = creator_class
-            if too_old and creator_class.__module__.startswith("virtualenv."):
-                continue
             # plugin classes come from entry points, which ty sees as type
             meta = creator_class.can_create(interpreter)  # ty: ignore[missing-attribute]
             if meta:
@@ -73,13 +65,9 @@ class CreatorSelector(ComponentBuilder):
                     errors[meta.error].append(creator_class)
                 elif cls._add_creator(key, creator_class, meta, key_to_class, key_to_meta):
                     builtin_key = key
+            if describe is None and issubclass(creator_class, Describe) and creator_class.can_describe(interpreter):
+                describe = creator_class
         if not key_to_meta:
-            if too_old:
-                msg = (
-                    f"virtualenv requires Python {MIN} or later to create environments, "
-                    f"got Python {interpreter.version_release_str}"
-                )
-                raise RuntimeError(msg)
             cls._raise_no_creator(interpreter, errors)
         return CreatorInfo(
             key_to_class=key_to_class,

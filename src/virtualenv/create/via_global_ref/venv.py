@@ -10,6 +10,7 @@ __lazy_modules__ = [
     "virtualenv.util.subprocess",
     "virtualenv.util.text",
     f"{__spec__.parent}._venv_scripts",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
+    f"{__spec__.parent}.builtin.builtin_way",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
     f"{__spec__.parent}.builtin.cpython.common",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
     f"{__spec__.parent}.builtin.cpython.cpython3",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
     f"{__spec__.parent}.builtin.cpython.mac_os",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
@@ -34,6 +35,7 @@ from virtualenv.util.text import collapse_line_boundaries
 
 from ._venv_scripts import discard_stdlib_scripts, vendor_templates
 from .api import ViaGlobalRefApi, ViaGlobalRefMeta
+from .builtin.builtin_way import unsupported_target
 from .builtin.cpython.common import is_mac_os_framework
 from .builtin.cpython.cpython3 import CPython3Posix
 from .builtin.cpython.mac_os import CPython3macOsBrew
@@ -88,6 +90,10 @@ class Venv(ViaGlobalRefApi):
 
         """
         if interpreter.has_venv:
+            if (error := unsupported_target(interpreter)) is not None:
+                meta = ViaGlobalRefMeta()
+                meta.error = error
+                return meta
             if CPython3macOsBrew.can_describe(interpreter):
                 return CPython3macOsBrew.setup_meta(interpreter)
             meta = ViaGlobalRefMeta()

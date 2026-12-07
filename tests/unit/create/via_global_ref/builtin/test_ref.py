@@ -136,7 +136,7 @@ def creator_meta(mocker: MockerFixture) -> Callable[[PathRef], BuiltinViaGlobalR
             def sources(cls, _interpreter: PythonInfo) -> Generator[PathRef]:
                 yield ref
 
-        return Creator.can_create(mocker.create_autospec(PythonInfo, instance=True))
+        return Creator.can_create(mocker.create_autospec(PythonInfo, instance=True, version_info=sys.version_info))
 
     return build
 
