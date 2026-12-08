@@ -120,27 +120,41 @@ def test_bash_reactivation_restores_path(tmp_path: Path, shell: str | Path, sour
     assert (result.returncode, result.stderr) == (0, "")
 
 
-@pytest.fixture(params=[pytest.param("C", id="c"), pytest.param("utf8", id="utf8")])
-def tcl_locale(request: pytest.FixtureRequest) -> str:
-    if request.param == "C":
-        return "C"
+class _TclLocale(NamedTuple):
+    name: str
+    activated: Callable[[Path], bytes]
+
+
+@pytest.fixture(
+    params=[
+        # Tcl decodes the path with the C locale's codec, so the script must not export the result.
+        pytest.param(_TclLocale("C", lambda _: b""), id="c"),
+        pytest.param(_TclLocale("utf8", os.fsencode), id="utf8"),
+    ]
+)
+def tcl_locale(request: pytest.FixtureRequest) -> _TclLocale:
+    if request.param.name == "C":
+        return request.param
     locales = subprocess.check_output(["locale", "-a"], text=True, encoding="utf-8").splitlines()
     selected = next((name for name in locales if name.lower() in {"c.utf8", "en_us.utf8"}), None)
     if selected is None:
         pytest.skip("requires a UTF-8 locale")
-    return selected
+    return request.param._replace(name=selected)
 
 
 @pytest.mark.skipif(IS_WIN or not IS_CPYTHON or _BASH is None, reason="requires CPython's Tcl discovery and POSIX bash")
 @pytest.mark.skipif(find_spec("_tkinter") is None, reason="requires tkinter")
-def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: str) -> None:
+def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: _TclLocale) -> None:
     # Tcl's fork handler starts a notifier thread in every later fork child, which can deadlock the child's close_fds
     source = subprocess.check_output(
-        [sys.executable, "-c", "import tkinter; print(tkinter.Tcl().eval('info library'))"], text=True, timeout=60
+        [sys.executable, "-c", "import tkinter; print(tkinter.Tcl().eval('info library'))"],
+        text=True,
+        encoding="utf-8",
+        timeout=60,
     ).strip()
     library = tmp_path / "andré" / Path(source).name
     shutil.copytree(source, library)
-    env = {**os.environ, "HOME": str(tmp_path), "LC_ALL": tcl_locale, "TCL_LIBRARY": str(library)}
+    env = {**os.environ, "HOME": str(tmp_path), "LC_ALL": tcl_locale.name, "TCL_LIBRARY": str(library)}
     env.pop("VIRTUAL_ENV", None)
     dest = tmp_path / "env"
     subprocess.run(
@@ -169,13 +183,14 @@ def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: str) 
             "test",
             str(dest / "bin/activate"),
         ],
-        env=env,
+        # Only the activation script may supply the Tcl path the assertion checks.
+        env={key: value for key, value in env.items() if key != "TCL_LIBRARY"},
         capture_output=True,
         timeout=60,
         check=True,
     )
     assert (result.stdout.splitlines(), result.stderr) == (
-        [os.fsencode(dest), os.fsencode(library), os.fsencode(dest)],
+        [os.fsencode(dest), tcl_locale.activated(library), os.fsencode(dest)],
         b"",
     )
 
