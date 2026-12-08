@@ -15,7 +15,7 @@ repos:
       - id: trailing-whitespace
         priority: 2
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: "a76b92851fc9eede9f9bc4073eb55202f34eb0df" # frozen: 0.39.0
+    rev: "5cd68003238a7d47422b94d96a5fa492667cc92c" # frozen: 0.40.0
     hooks:
       - id: check-github-workflows
         priority: 8
@@ -27,12 +27,12 @@ repos:
         priority: 8
         args: ["--write-changes"]
   - repo: https://github.com/tox-dev/tox-toml-fmt
-    rev: "6c85955025a28ca6c212a99b1b581d2e4bcec38c" # frozen: v1.12.2
+    rev: "ce8a9cc87d28209b6661ed5b300de5880ddd6193" # frozen: v1.12.3
     hooks:
       - id: tox-toml-fmt
         priority: 3
   - repo: https://github.com/tox-dev/pyproject-fmt
-    rev: "02ef6d1c28994054a843e58604e1a343faa42987" # frozen: v2.31.2
+    rev: "57a6a0179af6096bc1f791cf92d4b0c3aaa84c41" # frozen: v2.31.3
     hooks:
       - id: pyproject-fmt
         priority: 3
@@ -49,7 +49,7 @@ repos:
         priority: 4
         files: ^src/virtualenv/
   - repo: https://github.com/gaborbernat/simplint-pre-commit
-    rev: "24d134fa7bbda5a6fe57cc56f6cfd7bc1578cece" # frozen: v0.14.7
+    rev: "72393d51e07b61f8d0200a500b0bfee7a28a2367" # frozen: v0.14.8
     hooks:
       - id: simplint
         priority: 6
@@ -93,7 +93,7 @@ repos:
           (?x)
           ^pylock[.]toml$  # Generated package names are not project prose.
   - repo: https://github.com/semgrep/pre-commit
-    rev: a68c2d451e989be0cfbe8234b6b1a9ea17424a0d # frozen: v1.186.0
+    rev: 5edb47f7049963d4aeee20b2d4843c2860a48112 # frozen: v1.187.0
     hooks:
       - id: semgrep
         priority: 8
