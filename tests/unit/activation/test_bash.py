@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 from argparse import Namespace
+from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple
 
@@ -132,9 +133,14 @@ def tcl_locale(request: pytest.FixtureRequest) -> str:
 
 @pytest.mark.skipif(IS_WIN or not IS_CPYTHON or _BASH is None, reason="requires CPython's Tcl discovery and POSIX bash")
 def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: str) -> None:
-    tcl = pytest.importorskip("tkinter").Tcl()
-    library = tmp_path / "andré" / Path(tcl.eval("info library")).name
-    shutil.copytree(tcl.eval("info library"), library)
+    if find_spec("_tkinter") is None:
+        pytest.skip("requires tkinter")
+    # Tcl's fork handler starts a notifier thread in every later fork child, which can deadlock the child's close_fds
+    source = subprocess.check_output(
+        [sys.executable, "-c", "import tkinter; print(tkinter.Tcl().eval('info library'))"], text=True, timeout=60
+    ).strip()
+    library = tmp_path / "andré" / Path(source).name
+    shutil.copytree(source, library)
     env = {**os.environ, "HOME": str(tmp_path), "LC_ALL": tcl_locale, "TCL_LIBRARY": str(library)}
     env.pop("VIRTUAL_ENV", None)
     dest = tmp_path / "env"
