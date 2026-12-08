@@ -122,22 +122,25 @@ def test_bash_reactivation_restores_path(tmp_path: Path, shell: str | Path, sour
 
 class _TclLocale(NamedTuple):
     name: str
-    activated: Callable[[Path], set[bytes]]
+    activated: Callable[[Path], bytes]
 
 
 @pytest.fixture(
     params=[
         # Under the C locale Linux Tcl decodes the path with a codec that garbles it, so the script must export nothing;
         # macOS Tcl decodes it as UTF-8 and gets it right.
-        pytest.param(_TclLocale("C", lambda library: {b"", os.fsencode(library)}), id="c"),
-        pytest.param(_TclLocale("utf8", lambda library: {os.fsencode(library)}), id="utf8"),
+        pytest.param(
+            _TclLocale("C", lambda library: os.fsencode(library) if sys.platform == "darwin" else b""), id="c"
+        ),
+        pytest.param(_TclLocale("utf8", os.fsencode), id="utf8"),
     ]
 )
 def tcl_locale(request: pytest.FixtureRequest) -> _TclLocale:
     if request.param.name == "C":
         return request.param
     locales = subprocess.check_output(["locale", "-a"], text=True, encoding="utf-8").splitlines()
-    selected = next((name for name in locales if name.lower() in {"c.utf8", "en_us.utf8"}), None)
+    # glibc lists C.utf8, macOS lists en_US.UTF-8
+    selected = next((name for name in locales if name.lower().replace("-", "") in {"c.utf8", "en_us.utf8"}), None)
     if selected is None:
         pytest.skip("requires a UTF-8 locale")
     return request.param._replace(name=selected)
@@ -191,9 +194,9 @@ def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: _TclL
         check=True,
     )
     prefix, exported, python_prefix = result.stdout.splitlines()
-    assert (prefix, exported in tcl_locale.activated(library), python_prefix, result.stderr) == (
+    assert (prefix, exported, python_prefix, result.stderr) == (
         os.fsencode(dest),
-        True,
+        tcl_locale.activated(library),
         os.fsencode(dest),
         b"",
     )
