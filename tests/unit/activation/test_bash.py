@@ -127,8 +127,7 @@ class _TclLocale(NamedTuple):
 
 @pytest.fixture(
     params=[
-        # Under the C locale Linux Tcl decodes the path with a codec that garbles it, so the script must export nothing;
-        # macOS Tcl decodes it as UTF-8 and gets it right.
+        # Linux Tcl garbles the path under C, so activation exports nothing; macOS Tcl decodes it as UTF-8.
         pytest.param(
             _TclLocale("C", lambda library: os.fsencode(library) if sys.platform == "darwin" else b""), id="c"
         ),
@@ -149,7 +148,7 @@ def tcl_locale(request: pytest.FixtureRequest) -> _TclLocale:
 @pytest.mark.skipif(IS_WIN or not IS_CPYTHON or _BASH is None, reason="requires CPython's Tcl discovery and POSIX bash")
 @pytest.mark.skipif(find_spec("_tkinter") is None, reason="requires tkinter")
 def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: _TclLocale) -> None:
-    # Tcl's fork handler starts a notifier thread in every later fork child, which can deadlock the child's close_fds
+    # Loading Tcl here would start a notifier thread in every later fork child, which can hang it before exec.
     source = subprocess.check_output(
         [sys.executable, "-c", "import tkinter; print(tkinter.Tcl().eval('info library'))"],
         text=True,
@@ -187,7 +186,7 @@ def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: _TclL
             "test",
             str(dest / "bin/activate"),
         ],
-        # Only the activation script may supply the Tcl path the assertion checks.
+        # The exported path must come from activation, not from this environment.
         env={key: value for key, value in env.items() if key != "TCL_LIBRARY"},
         capture_output=True,
         timeout=60,
