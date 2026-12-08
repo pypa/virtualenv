@@ -132,9 +132,8 @@ def tcl_locale(request: pytest.FixtureRequest) -> str:
 
 
 @pytest.mark.skipif(IS_WIN or not IS_CPYTHON or _BASH is None, reason="requires CPython's Tcl discovery and POSIX bash")
+@pytest.mark.skipif(find_spec("_tkinter") is None, reason="requires tkinter")
 def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: str) -> None:
-    if find_spec("_tkinter") is None:
-        pytest.skip("requires tkinter")
     # Tcl's fork handler starts a notifier thread in every later fork child, which can deadlock the child's close_fds
     source = subprocess.check_output(
         [sys.executable, "-c", "import tkinter; print(tkinter.Tcl().eval('info library'))"], text=True, timeout=60
