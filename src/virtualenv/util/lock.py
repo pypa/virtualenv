@@ -98,7 +98,7 @@ class ReentrantFileLock(PathLockBase):
 
     @staticmethod
     def _del_lock(lock: _CountedFileLock) -> None:
-        # only the store lock, never thread_safe, which a holder keeps while it takes the store lock for a nested key
+        # never take thread_safe here: a holder keeps it while taking the store lock for a nested key
         with _STORE_LOCK:
             lock.users -= 1
             if lock.users == 0:
