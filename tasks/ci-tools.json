@@ -13,7 +13,7 @@
     "tag": "4.9.3"
   },
   "mermaid": {
-    "version": "12.3.0"
+    "version": "12.4.0"
   },
   "nushell": {
     "assets": {
@@ -36,17 +36,17 @@
     "assets": {
       "Linux": {
         "name": "rustpython-release-Linux-x86_64-unknown-linux-gnu",
-        "sha256": "96b9bf688fde0feb3f392e39e5421382cb7e9c0641d7010c51ced871414b45c6"
+        "sha256": "6116a6996b9112fd2835cb001497597e166f5cf8dab4d43b6a59df8ae57b8379"
       },
       "Windows": {
         "name": "rustpython-release-Windows-x86_64-pc-windows-msvc.exe",
-        "sha256": "94a8e11df016e5002b4e4346064813981b50a822a61efe6e6d9310762c46b257"
+        "sha256": "cd0dbf7f9a7c74c352fe68d411f83b938c3fa7d374b1c31891af462b44b05c90"
       },
       "macOS": {
         "name": "rustpython-release-macOS-aarch64-apple-darwin",
-        "sha256": "f0376723cdc222dc428df0c1ea771ed638f5c4e9fc6adacf5509fadfb9273bb6"
+        "sha256": "71a71dc26d43cc2d2ab7c062435189aeb666369dc8575a0c401c7b15a7fd70a8"
       }
     },
-    "tag": "2025-03-05-upd-webpack-19"
+    "tag": "2026-12-07-main-111"
   }
 }
