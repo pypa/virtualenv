@@ -207,7 +207,7 @@ sha256 = "78bfb9db2a8471ed7eebe3c3c932da413911042994e699b384fbb4493fa872d7"
 
 [[packages]]
 name = "python-discovery"
-version = "1.9.7"
+version = "1.9.9"
 marker = "\"project-runtime\" in dependency_groups"
 requires-python = ">=3.9"
 dependencies = [
@@ -216,22 +216,22 @@ dependencies = [
 index = "https://pypi.org/simple/"
 
 [packages.sdist]
-name = "python_discovery-1.9.7.tar.gz"
-upload-time = 2026-11-23T18:24:40.767067+00:00
-url = "https://files.pythonhosted.org/packages/0c/72/8e1d062fa1eed059b49a981394ab3ae26fffea6bbcffa4f7545aa2fb8c4f/python_discovery-1.9.7.tar.gz"
-size = 148580
+name = "python_discovery-1.9.9.tar.gz"
+upload-time = 2026-11-30T15:50:31.977450+00:00
+url = "https://files.pythonhosted.org/packages/a7/8b/8ba2210506a25f82481d554833e475218d9d36e8bf1bb91649ba7d5ace32/python_discovery-1.9.9.tar.gz"
+size = 153198
 
 [packages.sdist.hashes]
-sha256 = "cea89e8a8b86e19731c67f8393f34eb1a2f96c9f97f3e406929a99c646a2358d"
+sha256 = "6dfa5a9d3bb478eaf4f4e6afe55dc8367ec4bcca61715c7f5542d3c5b2df51e8"
 
 [[packages.wheels]]
-name = "python_discovery-1.9.7-py3-none-any.whl"
-upload-time = 2026-11-23T18:24:39.415242+00:00
-url = "https://files.pythonhosted.org/packages/6c/47/d4852249f59b263ff1bc66456c6ca13dfd5d67900ce72c0418389b33db5d/python_discovery-1.9.7-py3-none-any.whl"
-size = 99275
+name = "python_discovery-1.9.9-py3-none-any.whl"
+upload-time = 2026-11-30T15:50:30.413870+00:00
+url = "https://files.pythonhosted.org/packages/1c/63/22938d0afd3aff802a052c9d56fd118d305b752ef17f52e49e5d89f493d5/python_discovery-1.9.9-py3-none-any.whl"
+size = 100440
 
 [packages.wheels.hashes]
-sha256 = "3add4a4dfc794f8e4a8c0fa0d9d6563172196d68709071a627e89fc36af39177"
+sha256 = "a69460fe821973cbe7586c6ddb6ccf2261debf2c05691b82c5c31a847615c309"
 
 [[packages]]
 name = "typing-extensions"
@@ -259,8 +259,8 @@ size = 45571
 sha256 = "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
 
 [tool.nab]
-nab-version = "0.0.31"
-created-at = 2026-12-01T08:19:17.491510+00:00
+nab-version = "0.0.32"
+created-at = 2026-12-08T08:13:51.330225+00:00
 command-line = [
     "nab",
     "lock",
@@ -282,6 +282,7 @@ command-line = [
     "pypy",
     "--output",
     "pylock.zipapp.toml",
+    "--upgrade",
 ]
 input-path = "pyproject.toml"
 mode = "universal"
@@ -304,6 +305,6 @@ cli-project-overrides = [
 
 [tool.nab.validation]
 version = 1
-all-inputs-sha256 = "99ec5ae6254ad043b3397954c3203e328ebf4d5f008c0fde00ee76a22b713fa3"
-selection-inputs-sha256 = "c89711240b884a03550bb76bc23a94bbaad2588d1efe226b0a950ade7b076efe"
-contents-sha256 = "b6e5b5859e8495a2e449e8d0c98f966e0a8ce5447a2d36ba6de87dba9661f1d9"
+all-inputs-sha256 = "7afe58a0643e761010f90ff9c66dbda1385b70feb5d82f8e5eba263be70acc58"
+selection-inputs-sha256 = "5627de012a7bfceb5be2aa13b197e0206f95a132094b8f3669fe3563fcf3048f"
+contents-sha256 = "89e9289c46dd73c885c5353ac32986460e4bb5561b9334b621d8c125ae159268"
