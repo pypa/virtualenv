@@ -122,14 +122,15 @@ def test_bash_reactivation_restores_path(tmp_path: Path, shell: str | Path, sour
 
 class _TclLocale(NamedTuple):
     name: str
-    activated: Callable[[Path], bytes]
+    activated: Callable[[Path], set[bytes]]
 
 
 @pytest.fixture(
     params=[
-        # Tcl decodes the path with the C locale's codec, so the script must not export the result.
-        pytest.param(_TclLocale("C", lambda _: b""), id="c"),
-        pytest.param(_TclLocale("utf8", os.fsencode), id="utf8"),
+        # Under the C locale Linux Tcl decodes the path with a codec that garbles it, so the script must export nothing;
+        # macOS Tcl decodes it as UTF-8 and gets it right.
+        pytest.param(_TclLocale("C", lambda library: {b"", os.fsencode(library)}), id="c"),
+        pytest.param(_TclLocale("utf8", lambda library: {os.fsencode(library)}), id="utf8"),
     ]
 )
 def tcl_locale(request: pytest.FixtureRequest) -> _TclLocale:
@@ -189,8 +190,11 @@ def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: _TclL
         timeout=60,
         check=True,
     )
-    assert (result.stdout.splitlines(), result.stderr) == (
-        [os.fsencode(dest), tcl_locale.activated(library), os.fsencode(dest)],
+    prefix, exported, python_prefix = result.stdout.splitlines()
+    assert (prefix, exported in tcl_locale.activated(library), python_prefix, result.stderr) == (
+        os.fsencode(dest),
+        True,
+        os.fsencode(dest),
         b"",
     )
 
