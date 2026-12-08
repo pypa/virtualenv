@@ -280,6 +280,18 @@ def test_version_prints_location_as_is(
     assert capsys.readouterr() == (f"virtualenv {__version__} from {location}\n", "")
 
 
+def test_version_without_stdout_goes_to_stderr(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("sys.stdout", None)
+
+    with pytest.raises(SystemExit) as context:
+        cli_run(args=["--version"])
+
+    assert context.value.code == 0
+    assert capsys.readouterr().err.startswith(f"virtualenv {__version__} from ")
+
+
 @pytest.mark.parametrize(("on", "records"), [pytest.param(True, False, id="on"), pytest.param(False, True, id="off")])
 def test_logging_setup(caplog, on: bool, records: bool) -> None:
     caplog.set_level(logging.DEBUG)

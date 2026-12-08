@@ -54,8 +54,7 @@ class VersionAction(Action):
 
     # argparse passes the remaining keywords through untyped
     def __init__(self, option_strings: Sequence[str], version: str, **kwargs: Any) -> None:  # ruff:ignore[any-type]
-        kwargs.setdefault("default", SUPPRESS)
-        super().__init__(option_strings, nargs=0, **kwargs)
+        super().__init__(option_strings, nargs=0, default=SUPPRESS, **kwargs)
         self.version = version
 
     def __call__(
@@ -65,7 +64,8 @@ class VersionAction(Action):
         values: Sequence[object] | None,  # ruff:ignore[unused-method-argument] - required argparse signature
         option_string: str | None = None,  # ruff:ignore[unused-method-argument] - required argparse signature
     ) -> None:
-        sys.stdout.write(f"{self.version}\n")
+        # pythonw runs without a stdout, so print to stderr there as argparse does
+        print(self.version, file=sys.stdout or sys.stderr)
         parser.exit()
 
 
