@@ -23,7 +23,7 @@ from virtualenv.seed.wheels.periodic_update import UnverifiedWheelError, dump_da
 from virtualenv.seed.wheels.util import Wheel
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
     from ssl import SSLContext
 
     from pytest_mock import MockerFixture, MockType
@@ -48,6 +48,13 @@ def test_pip_wheel_env_run_uses_pip_for_target_version(session_app_data, for_py_
         get_embed_wheel("pip", for_py_version).name,
         False,
     )
+
+
+def test_pip_wheel_env_run_accepts_read_only_env(
+    session_app_data, for_py_version: str, read_only_environ: Mapping[str, str]
+) -> None:
+    env: Final[dict[str, str]] = pip_wheel_env_run([], session_app_data, read_only_environ, for_py_version)
+    assert Path(env["VIRTUALENV_PIP_WHEEL"]).name == get_embed_wheel("pip", for_py_version).name
 
 
 def test_pip_helper_keeps_wheel_path_with_separator(tmp_path: Path) -> None:

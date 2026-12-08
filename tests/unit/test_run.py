@@ -5,10 +5,8 @@ import os
 import re
 import shutil
 import sys
-from collections.abc import Iterator, Mapping
 from functools import partial
 from pathlib import Path
-from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
 import pytest
@@ -20,7 +18,7 @@ from virtualenv.config.cli.parser import VirtualEnvOptions
 from virtualenv.run import cli_run, session_via_cli
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from pytest_mock import MockerFixture, MockType
 
@@ -355,25 +353,6 @@ def test_component_option_before_discovery_option(tmp_path: Path, leading: list[
     assert session.creator.dest == tmp_path / "env"
 
 
-def test_read_only_mapping_env(tmp_path: Path) -> None:
-    class ReadOnlyEnv(Mapping[str, str]):
-        def __init__(self, data: Mapping[str, str]) -> None:
-            self._data = dict(data)
-
-        def __getitem__(self, key: str) -> str:
-            return self._data[key]
-
-        def __iter__(self) -> Iterator[str]:
-            return iter(self._data)
-
-        def __len__(self) -> int:
-            return len(self._data)
-
-    proxy_env: Final[Mapping[str, str]] = MappingProxyType(os.environ)
-    session_proxy: Final[Session] = session_via_cli([str(tmp_path / "proxy"), "--no-seed"], env=proxy_env)
-    assert session_proxy.creator.dest == tmp_path / "proxy"
-
-    ro_env: Final[Mapping[str, str]] = ReadOnlyEnv(os.environ)
-    session_ro: Final[Session] = cli_run([str(tmp_path / "ro"), "--no-seed"], env=ro_env)
-    assert session_ro.creator.dest == tmp_path / "ro"
-    assert session_ro.creator.debug is not None
+def test_cli_run_accepts_read_only_env(tmp_path: Path, read_only_environ: Mapping[str, str]) -> None:
+    session: Final[Session] = cli_run([str(tmp_path / "env"), "--no-seed"], env=read_only_environ)
+    assert session.creator.debug is not None
