@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import concurrent.futures
 import ctypes
+import gc
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import traceback
 import zipfile
@@ -414,6 +416,31 @@ def test_app_data_without_home_uses_temporary(
         assert (isinstance(data, TempAppData), (tmp_path / "~/.cache/virtualenv").exists()) == (True, False)
     finally:
         data.close()
+
+
+def test_temporary_app_data_lives_while_an_index_copy_is_used() -> None:
+    data = TempAppData()
+    folder: Final[Path] = data.lock.path
+    scoped = data.for_wheel_index({"PIP_INDEX_URL": "https://example.invalid/simple"})
+    del data
+    gc.collect()  # interpreters without reference counting release the store only on collection
+    kept: Final[bool] = folder.is_dir()
+    del scoped
+    gc.collect()
+
+    assert (kept, folder.exists()) == (True, False)
+
+
+def test_temporary_app_data_stays_when_another_process_closes_it(
+    tmp_path: Path, mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    data = TempAppData()
+    mocker.patch("virtualenv.app_data.via_tempdir.os.getpid", autospec=True, return_value=os.getpid() + 1)
+
+    data.close()
+
+    assert data.lock.path.is_dir()
 
 
 @pytest.mark.parametrize(

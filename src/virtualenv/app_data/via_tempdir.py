@@ -7,6 +7,7 @@ __lazy_modules__ = [
 ]
 
 import logging
+import os
 from tempfile import mkdtemp
 from typing import TYPE_CHECKING, Final
 from weakref import finalize
@@ -16,13 +17,14 @@ from virtualenv.util.path import safe_delete_read_only
 from .via_disk_folder import AppDataDiskFolder
 
 if TYPE_CHECKING:
+    from pathlib import Path
     from typing import NoReturn
 
 LOGGER: Final[logging.Logger] = logging.getLogger(__name__)  # simplint: ignore[module-variable-prefix]  # existing name
 
 
 class TempAppData(AppDataDiskFolder):
-    """Temporary app data folder, created on start and removed on close.
+    """Temporary app data folder, created on start and removed on close, when no longer used, or at exit.
 
     :var transient: always ``True``, the data is removed on close
     :var can_update: always ``False``, the data is empty to start with
@@ -34,8 +36,9 @@ class TempAppData(AppDataDiskFolder):
 
     def __init__(self) -> None:
         super().__init__(folder=mkdtemp())
-        # option parsing can replace this store or fail before a session owns it, so the folder goes with the object
-        self._remove = finalize(self, safe_delete_read_only, self.lock.path)
+        # option parsing can replace this store or fail before a session owns it, so the folder goes with the lock that
+        # the store and its per-index copies share
+        self._remove = finalize(self.lock, _remove_folder, self.lock.path, os.getpid())
         LOGGER.debug("created temporary app data folder %s", self.lock.path)
 
     def reset(self) -> None:
@@ -43,7 +46,6 @@ class TempAppData(AppDataDiskFolder):
 
     def close(self) -> None:
         """Remove the temporary folder."""
-        LOGGER.debug("remove temporary app data folder %s", self.lock.path)
         self._remove()
 
     def embed_update_log(self, distribution: str, for_py_version: str) -> NoReturn:
@@ -56,6 +58,13 @@ class TempAppData(AppDataDiskFolder):
 
         """
         raise NotImplementedError
+
+
+def _remove_folder(folder: Path, owner: int) -> None:
+    # a forked child inherits the finalizer, and its exit must not remove the parent's folder
+    if os.getpid() == owner:
+        LOGGER.debug("remove temporary app data folder %s", folder)
+        safe_delete_read_only(folder)
 
 
 __all__ = [
