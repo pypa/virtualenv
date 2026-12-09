@@ -199,7 +199,7 @@ class PathRefToDest(PathRef):
     def __init__(
         self,
         src: Path,
-        dest: Callable[..., Path],  # simplint: ignore[callable-ellipsis]  # public signature
+        dest: Callable[..., Path | list[Path]],  # simplint: ignore[callable-ellipsis]  # public signature
         must: str = RefMust.NA,
         when: str = RefWhen.ANY,
     ) -> None:
@@ -219,10 +219,9 @@ class PathRefToDest(PathRef):
         """
         dest = self.dest(creator, self.src)
         method = self.method(symlinks)
-        dest_iterable = dest if isinstance(dest, list) else (dest,)
-        if not dest.parent.exists():
-            dest.parent.mkdir(parents=True, exist_ok=True)
-        for dst in dest_iterable:
+        for dst in dest if isinstance(dest, list) else (dest,):
+            if not dst.parent.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
             method(self.src, dst)
 
 
@@ -254,7 +253,7 @@ class ExePathRefToDest(PathRefToDest, ExePathRef):
             targets = list(OrderedDict((i.lower(), None) for i in targets).keys())
         self.base = targets[0]
         self.aliases = targets[1:]
-        self.dest = dest
+        self.dest: Callable[..., Path] = dest  # simplint: ignore[callable-ellipsis]  # public signature
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}(src={self.src}, alias={self.aliases})"
