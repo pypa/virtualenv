@@ -46,6 +46,7 @@ class TempAppData(AppDataDiskFolder):
 
     def close(self) -> None:
         """Remove the temporary folder."""
+        LOGGER.debug("remove temporary app data folder %s", self.lock.path)
         self._remove()
 
     def embed_update_log(self, distribution: str, for_py_version: str) -> NoReturn:
@@ -63,7 +64,7 @@ class TempAppData(AppDataDiskFolder):
 def _remove_folder(folder: Path, owner: int) -> None:
     # a forked child inherits the finalizer, and its exit must not remove the parent's folder
     if os.getpid() == owner:
-        LOGGER.debug("remove temporary app data folder %s", folder)
+        # logging at interpreter exit can hit a closed handler stream, so this stays silent
         safe_delete_read_only(folder)
 
 
