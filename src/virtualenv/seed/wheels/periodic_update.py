@@ -62,7 +62,7 @@ from .index import yanked_files
 from .util import Wheel
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Mapping
 
     from packaging.version import Version as PackagingVersion
 
@@ -88,7 +88,7 @@ def periodic_update(  # ruff:ignore[too-many-arguments]
     search_dirs: list[Path],
     app_data: AppData,
     do_periodic_update: bool,
-    env: dict[str, str],
+    env: Mapping[str, str],
 ) -> Wheel | None:
     """Return the wheel to seed with, starting a background update of the bundled wheels when one is due.
 
@@ -141,7 +141,7 @@ def handle_auto_update(  # ruff:ignore[too-many-arguments]  # simplint: ignore[u
     wheel: Wheel | None,
     search_dirs: list[Path],
     app_data: AppData,
-    env: dict[str, str],
+    env: Mapping[str, str],
 ) -> None:
     # without an update due this only reads, so it needs no permission to create a lock file
     if not UpdateLog.from_app_data(app_data, distribution, for_py_version).needs_update:
@@ -165,7 +165,7 @@ def trigger_update(  # ruff:ignore[too-many-arguments]  # the background update 
     wheel: Wheel | None,
     search_dirs: list[Path],
     app_data: AppData,
-    env: dict[str, str],
+    env: Mapping[str, str],
     periodic: bool,
 ) -> None:
     """Start a background process that updates the wheels of a distribution.
@@ -611,7 +611,7 @@ _PYPI_DEADLINE: Final[float] = 60
 _PYPI_CACHE: Final[dict[str, _PyPIJson | None]] = {}
 
 
-def manual_upgrade(app_data: AppData, env: dict[str, str]) -> int:
+def manual_upgrade(app_data: AppData, env: Mapping[str, str]) -> int:
     """Update the bundled wheels of every supported Python version now, in parallel.
 
     :param app_data: the application data folder
@@ -642,7 +642,7 @@ def manual_upgrade(app_data: AppData, env: dict[str, str]) -> int:
 
 
 def _run_manual_upgrade(
-    app_data: AppData, distribution: str, for_py_version: str, env: dict[str, str], failed: list[str]
+    app_data: AppData, distribution: str, for_py_version: str, env: Mapping[str, str], failed: list[str]
 ) -> None:
     try:
         _manual_upgrade_one(app_data, distribution, for_py_version, env)
@@ -655,7 +655,7 @@ def _run_manual_upgrade(
         failed.append(f"{distribution} for python {for_py_version}")
 
 
-def _manual_upgrade_one(app_data: AppData, distribution: str, for_py_version: str, env: dict[str, str]) -> None:
+def _manual_upgrade_one(app_data: AppData, distribution: str, for_py_version: str, env: Mapping[str, str]) -> None:
     start = datetime.now(tz=timezone.utc)
     # bundle imports this module, so the import must wait until it is needed
     from .bundle import from_bundle  # ruff:ignore[import-outside-top-level]
@@ -706,7 +706,7 @@ def do_update(  # ruff:ignore[too-many-arguments]
     app_data: str | AppData,
     search_dirs: list[str] | list[Path],
     periodic: bool,
-    env: dict[str, str] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> list[NewVersion] | None:
     """Download the newest wheel of a distribution and record it in the update log.
 
@@ -745,7 +745,7 @@ def _run_do_update(  # ruff:ignore[too-many-arguments]
     for_py_version: str,
     periodic: bool,
     search_dirs: list[str] | list[Path],
-    env: dict[str, str],
+    env: Mapping[str, str],
 ) -> list[NewVersion]:
     wheel_filename = None if embed_filename is None else Path(embed_filename)
     embed_version = None if wheel_filename is None else Wheel(wheel_filename).parsed_version
@@ -812,7 +812,7 @@ def _download_newer_versions(  # ruff:ignore[too-many-arguments]  # the download
     update_versions: list[NewVersion],
     source: str,
     now: datetime,
-    env: dict[str, str],
+    env: Mapping[str, str],
 ) -> tuple[list[NewVersion], PackagingVersion | None]:
     # acquire imports this module, so the import must wait until it is needed
     from . import acquire  # ruff:ignore[import-outside-top-level]
@@ -878,7 +878,7 @@ def _drop_yanked(  # ruff:ignore[too-many-arguments]
     versions: list[NewVersion],
     newest: PackagingVersion | None,
     embed_version: PackagingVersion | None,
-    env: dict[str, str],
+    env: Mapping[str, str],
 ) -> list[NewVersion]:
     # pip skips yanked releases, so a logged one above its newest offer or below a new find may be yanked; the
     # bundled wheel beats any release at or below it

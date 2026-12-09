@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Final, cast
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser, Namespace
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
     from typing import NoReturn
 
     from python_discovery import PythonInfo
@@ -460,7 +460,7 @@ def _printable(path: Path) -> str:
 
 
 def get_env_debug_info(
-    env_exe: Path, debug_script: Path, app_data: AppData, env: dict[str, str]
+    env_exe: Path, debug_script: Path, app_data: AppData, env: Mapping[str, str]
 ) -> dict[str, Any]:  # simplint: ignore[imprecise-annotation]  # public signature
     """Run the debug script with the interpreter at ``env_exe`` and return the report it prints.
 
@@ -472,7 +472,7 @@ def get_env_debug_info(
     :returns: the debug information
 
     """  # simplint: ignore[function-docstring]  # existing docs
-    env = env.copy()
+    env = dict(env)
     env.pop("PYTHONPATH", None)
 
     with app_data.ensure_extracted(debug_script) as debug_script_extracted:

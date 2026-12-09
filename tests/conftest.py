@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 from argparse import ArgumentTypeError
+from collections import abc
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
@@ -17,7 +18,7 @@ from virtualenv.app_data import AppDataDiskFolder
 from virtualenv.info import IS_GRAALPY, IS_PYPY, IS_RUSTPYTHON, IS_WIN, fs_supports_symlink
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Mapping
 
 # the build and CI tooling tests do not depend on the interpreter; the tasks tox environment runs them once
 collect_ignore: Final[tuple[str, ...]] = ("tasks",)
@@ -378,6 +379,22 @@ def temp_app_data(monkeypatch, tmp_path):
     app_data = tmp_path / "app-data"
     monkeypatch.setenv("VIRTUALENV_OVERRIDE_APP_DATA", str(app_data))
     return app_data
+
+
+@pytest.fixture
+def read_only_environ() -> Mapping[str, str]:
+    # a Mapping with no copy method, which callers of the public API may pass as env
+    class ReadOnlyEnviron(abc.Mapping[str, str]):
+        def __getitem__(self, key: str) -> str:
+            return os.environ[key]
+
+        def __iter__(self) -> Iterator[str]:
+            return iter(os.environ)
+
+        def __len__(self) -> int:
+            return len(os.environ)
+
+    return ReadOnlyEnviron()
 
 
 @pytest.fixture(scope="session")

@@ -18,7 +18,7 @@ from virtualenv.config.cli.parser import VirtualEnvOptions
 from virtualenv.run import cli_run, session_via_cli
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from pytest_mock import MockerFixture, MockType
 
@@ -387,3 +387,8 @@ def test_missing_option_value_precedes_interpreter_query(tmp_path: Path, option:
 def test_component_option_before_discovery_option(tmp_path: Path, leading: list[str], trailing: list[str]) -> None:
     session: Final[Session] = session_via_cli([*leading, str(tmp_path / "env"), *trailing])
     assert session.creator.dest == tmp_path / "env"
+
+
+def test_cli_run_accepts_read_only_env(tmp_path: Path, read_only_environ: Mapping[str, str]) -> None:
+    session: Final[Session] = cli_run([str(tmp_path / "env"), "--no-seed"], env=read_only_environ)
+    assert session.creator.debug is not None

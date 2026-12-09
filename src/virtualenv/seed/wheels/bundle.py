@@ -13,6 +13,7 @@ from .periodic_update import periodic_update
 from .util import Version, Wheel, discover_wheels
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
     from virtualenv.app_data.base import AppData
@@ -26,7 +27,7 @@ def from_bundle(  # ruff:ignore[too-many-arguments]
     search_dirs: list[Path],
     app_data: AppData,
     do_periodic_update: bool,
-    env: dict[str, str],
+    env: Mapping[str, str],
 ) -> Wheel | None:
     """Load the bundled wheel to a cache directory.
 
