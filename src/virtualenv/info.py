@@ -70,7 +70,7 @@ def fs_path_id(path: str) -> str:
     :returns: the path, or its case-folded form on case-insensitive file systems
 
     """
-    return path.casefold() if fs_is_case_sensitive() else path
+    return path.casefold() if not fs_is_case_sensitive() else path
 
 
 def fs_is_case_sensitive() -> bool:
