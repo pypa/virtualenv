@@ -6,6 +6,27 @@
 
 .. towncrier release notes start
 
+.. _release-21-17-1:
+
+**********************
+ 21.17.1 (2026-12-09)
+**********************
+
+.. _release-21-17-1-fixed:
+
+Fixed
+-----
+
+- Creator plugins can again give ``PathRefToDest`` a ``dest`` callable that returns a list of paths: each path gets the
+  file and its parent folder, where virtualenv raised ``AttributeError`` since 20.0.19 (:pr:`3808`) by :user:`arod19`,
+  Gemini and :user:`gaborbernat`.
+- When an ``--app-data`` folder from the command line, ``VIRTUALENV_APP_DATA`` or the configuration file cannot be
+  created, the run no longer creates a temporary app-data folder for each pass over the options and leaves all but the
+  last one behind (:pr:`3806`) by :user:`Xeltic69` and :user:`gaborbernat`.
+- When the app-data folder cannot be used, a failed run, such as one with an unknown ``--creator`` or a missing ``-p``
+  interpreter, now removes its temporary app-data folder, and so does a run given ``--app-data`` more than once
+  (:pr:`3807`) by :user:`gaborbernat`.
+
 .. _release-21-17-0:
 
 **********************
