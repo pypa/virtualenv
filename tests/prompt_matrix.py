@@ -88,7 +88,12 @@ SHELLS: Final[dict[str, Shell]] = {
         "bash",
         "activate",
         "zsh",
-        {"default": "", "prompt-subst": "setopt prompt_subst", "ksharrays": "setopt ksharrays"},
+        {
+            "default": "",
+            "prompt-subst": "setopt prompt_subst",
+            "ksharrays": "setopt ksharrays",
+            "no-prompt-percent": "unsetopt prompt_percent",
+        },
         {
             "none": "",
             "prompt-subst-on": "setopt prompt_subst",
@@ -275,12 +280,22 @@ def run_prompt(shell: str, script: Path, state: str, action: str, cwd: Path) -> 
 
 def prompt_shown(shell: str, result: subprocess.CompletedProcess[str], prompt: str, state: str, action: str) -> bool:
     # Whether the shell showed the prompt the way its display rule says.
+    if shell == "zsh" and state == "no-prompt-percent":
+        # zsh cannot insert the name as data without PROMPT_PERCENT, so activation leaves the prompt alone
+        return drawn_prompt(shell, result) == "__END__"
     if shell in {"bash", "zsh", "cshell"}:
         pattern: Final[str] = _drawn_pattern(shell, prompt, state, action)
         return re.fullmatch(rf"\({pattern}\) __END__", drawn_prompt(shell, result)) is not None
     if shell == "nushell":
         return result.stdout.splitlines()[-1:] == [f"({prompt}) " if action == "prompt-command" else prompt]
     return _printed_text(shell, prompt, action) in result.stdout
+
+
+def drawn_prompt(shell: str, result: subprocess.CompletedProcess[str]) -> str:
+    # The last prompt an interactive bash, zsh or tcsh drew, up to the __END__ sentinel.
+    output: Final[str] = result.stdout if shell == "cshell" else result.stderr
+    last: Final[str] = output.rsplit("__END__", 1)[0].rsplit("\n", 1)[-1]
+    return f"{last.rsplit('> ', 1)[-1] if shell == 'cshell' else last}__END__"
 
 
 def _drawn_pattern(shell: str, prompt: str, state: str, action: str) -> str:
@@ -295,13 +310,6 @@ def _drawn_pattern(shell: str, prompt: str, state: str, action: str) -> str:
         return "!".join(r"\d+".join(map(re.escape, piece.split("!"))) for piece in prompt.split("!!"))
     # without promptvars only the escape-decoding pass runs, so the escapes for the expansion pass stay visible
     return re.escape(prompt if promptvars else prompt.replace("\\", "\\\\").replace("`", "\\`"))
-
-
-def drawn_prompt(shell: str, result: subprocess.CompletedProcess[str]) -> str:
-    # The last prompt an interactive bash, zsh or tcsh drew, up to the __END__ sentinel.
-    output: Final[str] = result.stdout if shell == "cshell" else result.stderr
-    last: Final[str] = output.rsplit("__END__", 1)[0].rsplit("\n", 1)[-1]
-    return f"{last.rsplit('> ', 1)[-1] if shell == 'cshell' else last}__END__"
 
 
 def _printed_text(shell: str, prompt: str, action: str) -> str:
