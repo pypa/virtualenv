@@ -219,8 +219,7 @@ class PathRefToDest(PathRef):
         """
         dest = self.dest(creator, self.src)
         method = self.method(symlinks)
-        dest_iterable = dest if isinstance(dest, list) else (dest,)
-        for dst in dest_iterable:
+        for dst in dest if isinstance(dest, list) else (dest,):
             if not dst.parent.exists():
                 dst.parent.mkdir(parents=True, exist_ok=True)
             method(self.src, dst)
