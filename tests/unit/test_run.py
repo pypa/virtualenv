@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import sys
+from copy import copy
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
@@ -15,7 +16,9 @@ from python_discovery import PythonInfo
 from virtualenv import __version__
 from virtualenv.app_data import AppDataDiskFolder, ReadOnlyAppData
 from virtualenv.config.cli.parser import VirtualEnvOptions
+from virtualenv.create.via_global_ref.api import ViaGlobalRefApi, ViaGlobalRefMeta
 from virtualenv.run import cli_run, session_via_cli
+from virtualenv.run.plugin.creators import CreatorSelector
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -26,18 +29,36 @@ if TYPE_CHECKING:
     from virtualenv.run.session import Session
 
 
+@pytest.fixture
+def python_39(mocker: MockerFixture) -> None:
+    interpreter = copy(PythonInfo.current_system())
+    interpreter.version_info = interpreter.version_info._replace(minor=9)
+    mocker.patch("virtualenv.discovery.builtin.get_interpreter", autospec=True, return_value=interpreter)
+
+
+@pytest.mark.usefixtures("python_39")
 @pytest.mark.parametrize("seed_args", [pytest.param([], id="seeded"), pytest.param(["--no-seed"], id="empty")])
-def test_rejects_python_39_target(tmp_path: Path, mocker: MockerFixture, seed_args: list[str]) -> None:
-    mocker.patch(
-        "virtualenv.discovery.builtin.get_interpreter",
-        autospec=True,
-        return_value=mocker.create_autospec(
-            PythonInfo, instance=True, version_info=(3, 9, 25), version_release_str="3.9"
-        ),
-    )
+def test_rejects_python_39_target(tmp_path: Path, seed_args: list[str]) -> None:
     with pytest.raises(RuntimeError, match=r"requires Python 3\.10 or later to create environments, got Python 3\.9"):
         cli_run([*seed_args, str(tmp_path / "env")])
     assert not (tmp_path / "env").exists()
+
+
+@pytest.mark.usefixtures("python_39")
+def test_creator_plugin_handles_python_39_target(tmp_path: Path, mocker: MockerFixture) -> None:
+    class PluginCreator(ViaGlobalRefApi):
+        @classmethod
+        def can_create(cls, _interpreter: PythonInfo) -> ViaGlobalRefMeta:
+            return ViaGlobalRefMeta()
+
+        def create(self) -> None: ...
+
+    builtin = CreatorSelector.options("virtualenv.create")
+    mocker.patch.object(CreatorSelector, "options", autospec=True, return_value={**builtin, "plugin": PluginCreator})
+
+    session = session_via_cli(["--no-seed", str(tmp_path / "env")])
+
+    assert type(session.creator) is PluginCreator
 
 
 @pytest.mark.parametrize(

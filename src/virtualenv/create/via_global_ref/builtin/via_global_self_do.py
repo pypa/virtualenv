@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from virtualenv.create.via_global_ref.api import ViaGlobalRefApi, ViaGlobalRefMeta
 from virtualenv.util.path import ensure_within
 
-from .builtin_way import VirtualenvBuiltin
+from .builtin_way import VirtualenvBuiltin, unsupported_target
 from .ref import (
     ExePathRefToDest,
     RefWhen,
@@ -58,7 +58,9 @@ class ViaGlobalRefVirtualenvBuiltin(ViaGlobalRefApi, VirtualenvBuiltin, ABC):
         if not cls.can_describe(interpreter):
             return None
         meta = cls.setup_meta(interpreter)
-        if meta is not None and meta:
+        if meta is not None and (error := unsupported_target(interpreter)) is not None:
+            meta.error = error
+        elif meta is not None and meta:
             cls._sources_can_be_applied(interpreter, meta)
         return meta
 
