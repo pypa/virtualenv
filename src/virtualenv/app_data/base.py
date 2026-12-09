@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from virtualenv.info import IS_ZIPAPP
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Mapping
+    from collections.abc import Callable, Generator, Mapping
     from pathlib import Path
     from typing import Any
 
@@ -109,11 +109,11 @@ class AppData(ABC):
         raise NotImplementedError
 
     @contextmanager
-    def ensure_extracted(self, path: Path, to_folder: Path | None = None) -> Generator[Path]:
+    def ensure_extracted(self, path: Path, to_folder: Path | Callable[[], Path] | None = None) -> Generator[Path]:
         """Ensure a path is available on disk, extracting from zipapp if needed.
 
         :param path: the path to ensure is available
-        :param to_folder: optional target directory for extraction
+        :param to_folder: optional target directory (or callable returning one) for extraction
 
         :yields: the usable path on disk
 
@@ -126,11 +126,11 @@ class AppData(ABC):
 
     @abstractmethod
     @contextmanager
-    def extract(self, path: Path, to_folder: Path | None) -> Generator[Path]:
+    def extract(self, path: Path, to_folder: Path | Callable[[], Path] | None) -> Generator[Path]:
         """Extract a path from the zipapp to a location on disk.
 
         :param path: the path to extract
-        :param to_folder: optional target directory
+        :param to_folder: optional target directory (or callable returning one)
 
         :returns: yields the extracted path
 

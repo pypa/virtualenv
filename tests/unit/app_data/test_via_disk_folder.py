@@ -150,3 +150,28 @@ def test_json_store_write_at_path_limit(tmp_path: Path) -> None:
     store.write(_NEW)
 
     assert (len(str(store.file)), store.read(), _files(store)) == (255, _NEW, ["pip.json"])
+
+
+def test_extract_accepts_path_and_callable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    extracted: list[tuple[Path, Path]] = []
+
+    def fake_extract(src: Path, dest: Path) -> None:
+        extracted.append((src, dest))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text("ok", encoding="utf-8")
+
+    monkeypatch.setattr("virtualenv.app_data.via_disk_folder.extract", fake_extract)
+    app_data = AppDataDiskFolder(str(tmp_path / "cache"))
+    src = Path("pkg/sample.py")
+
+    target_path = tmp_path / "out_path"
+    with app_data.extract(src, target_path) as dest:
+        assert dest == target_path / "sample.py"
+        assert dest.read_text(encoding="utf-8") == "ok"
+
+    target_callable = tmp_path / "out_callable"
+    with app_data.extract(src, lambda: target_callable) as dest:
+        assert dest == target_callable / "sample.py"
+        assert dest.read_text(encoding="utf-8") == "ok"
+
+    assert extracted == [(src, target_path / "sample.py"), (src, target_callable / "sample.py")]
