@@ -3,11 +3,13 @@ from __future__ import annotations
 __lazy_modules__ = [
     "tempfile",
     "virtualenv.util.path",
+    "weakref",
 ]
 
 import logging
 from tempfile import mkdtemp
 from typing import TYPE_CHECKING, Final
+from weakref import finalize
 
 from virtualenv.util.path import safe_delete_read_only
 
@@ -32,6 +34,8 @@ class TempAppData(AppDataDiskFolder):
 
     def __init__(self) -> None:
         super().__init__(folder=mkdtemp())
+        # option parsing can replace this store or fail before a session owns it, so the folder goes with the object
+        self._remove = finalize(self, safe_delete_read_only, self.lock.path)
         LOGGER.debug("created temporary app data folder %s", self.lock.path)
 
     def reset(self) -> None:
@@ -40,7 +44,7 @@ class TempAppData(AppDataDiskFolder):
     def close(self) -> None:
         """Remove the temporary folder."""
         LOGGER.debug("remove temporary app data folder %s", self.lock.path)
-        safe_delete_read_only(self.lock.path)
+        self._remove()
 
     def embed_update_log(self, distribution: str, for_py_version: str) -> NoReturn:
         """Refuse to provide an embed update log, since it is not kept for temporary folders.
