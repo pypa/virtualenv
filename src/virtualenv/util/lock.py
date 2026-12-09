@@ -10,7 +10,7 @@ from abc import ABC, abstractmethod
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from threading import Lock, RLock
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, cast
 
 from filelock import FileLock, Timeout
 
@@ -90,28 +90,37 @@ class ReentrantFileLock(PathLockBase):
 
     def __init__(self, folder: str | Path) -> None:
         super().__init__(folder)
-        self._lock = None
+        self._lock: _CountedFileLock | None = None
 
     def __del__(self) -> None:
-        self._del_lock(self._lock)
+        if self._lock is not None:
+            self._del_lock(self._lock)
 
     @staticmethod
-    def _del_lock(lock: _CountedFileLock | None) -> None:
-        if lock is not None:
-            with _STORE_LOCK, lock.thread_safe:
-                if lock.count == 0:
-                    _LOCK_STORE.pop(lock.lock_file, None)
+    def _del_lock(lock: _CountedFileLock) -> None:
+        # never take thread_safe here: a holder keeps it while taking the store lock for a nested key
+        with _STORE_LOCK:
+            lock.users -= 1
+            if lock.users == 0:
+                del _LOCK_STORE[lock.lock_file]
 
     def __enter__(self) -> None:
-        self._lock = self._create_lock()
-        self._lock_file(self._lock)
+        lock = self._create_lock()
+        try:
+            self._lock_file(lock)
+        except BaseException:
+            self._del_lock(lock)
+            raise
+        self._lock = lock
 
     def _create_lock(self, name: str = "") -> _CountedFileLock:
         lock_file = str(self.path / f"{name}.lock")
         with _STORE_LOCK:
             if lock_file not in _LOCK_STORE:
                 _LOCK_STORE[lock_file] = _CountedFileLock(lock_file)
-            return _LOCK_STORE[lock_file]
+            lock = _LOCK_STORE[lock_file]
+            lock.users += 1
+            return lock
 
     # no_block is passed positionally by lock_for_key, the signature stays
     def _lock_file(self, lock: _CountedFileLock, no_block: bool = False) -> None:  # ruff:ignore[boolean-default-value-positional-argument]
@@ -134,9 +143,10 @@ class ReentrantFileLock(PathLockBase):
         self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: TracebackType | None
     ) -> None:
         # _lock is set by __enter__, so it is not None when __exit__ runs
-        self._release(self._lock)  # ty: ignore[invalid-argument-type]
-        self._del_lock(self._lock)
+        lock = cast("_CountedFileLock", self._lock)
         self._lock = None
+        self._release(lock)
+        self._del_lock(lock)
 
     @staticmethod
     def _release(lock: _CountedFileLock) -> None:
@@ -190,6 +200,7 @@ class _CountedFileLock(FileLock):
 
         super().__init__(lock_file)
         self.count = 0
+        self.users = 0
         self.thread_safe = RLock()
 
     # filelock's acquire takes poll_interval as float | None and more keyword arguments, this override narrows them
