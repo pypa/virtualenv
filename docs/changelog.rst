@@ -6,6 +6,40 @@
 
 .. towncrier release notes start
 
+.. _release-21-17-0:
+
+**********************
+ 21.17.0 (2026-12-09)
+**********************
+
+.. _release-21-17-0-added:
+
+Added
+-----
+
+- Accept any ``Mapping[str, str]`` as ``env`` in ``cli_run``, ``session_via_cli`` and the other entry points
+  (:pr:`3797`) by :user:`arod19`, Gemini and :user:`gaborbernat`.
+
+.. _release-21-17-0-fixed:
+
+Fixed
+-----
+
+- Creator plugins are asked again for interpreters older than Python 3.10, as up to 21.15; virtualenv's own creators and
+  seeder still require Python 3.10 (:pr:`3792`) by :user:`Daemonratte` and :user:`gaborbernat`.
+- Fix deadlocks in the app data lock when threads share a lock file (:pr:`3794`) by :user:`TranHoaiPhu` and
+  :user:`gaborbernat`.
+- In zsh with ``PROMPT_PERCENT`` off, activation leaves the prompt unchanged instead of showing ``(%9v)`` in place of
+  the environment name (:pr:`3805`) by :user:`gaborbernat`.
+- Support CA certificate directories, ``~`` path expansion, and ``PIP_CLIENT_CERT`` / ``client-cert`` when reading pip's
+  package indexes to check for yanked releases (:pr:`3793`) by :user:`TranHoaiPhu` and :user:`gaborbernat`.
+- Type the ``args`` of ``cli_run``, ``session_via_cli`` and the other command line entry points as ``Sequence[str]``, so
+  a tuple of arguments type checks (:pr:`3795`) by :user:`arod19`, Gemini and :user:`gaborbernat`.
+- ``virtualenv --version`` prints on one line again, and an install path containing ``%`` no longer makes it fail
+  (:pr:`3799`) by :user:`adityasinghnx` and :user:`gaborbernat`.
+- ``virtualenv.info.fs_path_id`` now case-folds paths on case-insensitive file systems, as documented, not on
+  case-sensitive ones (:pr:`3802`) by :user:`arod19`, Gemini and :user:`gaborbernat`.
+
 .. _release-21-16-0:
 
 **********************
