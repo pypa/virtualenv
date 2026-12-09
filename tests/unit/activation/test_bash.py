@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 from argparse import Namespace
+from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple
 
@@ -119,23 +120,44 @@ def test_bash_reactivation_restores_path(tmp_path: Path, shell: str | Path, sour
     assert (result.returncode, result.stderr) == (0, "")
 
 
-@pytest.fixture(params=[pytest.param("C", id="c"), pytest.param("utf8", id="utf8")])
-def tcl_locale(request: pytest.FixtureRequest) -> str:
-    if request.param == "C":
-        return "C"
+class _TclLocale(NamedTuple):
+    name: str
+    activated: Callable[[Path], bytes]
+
+
+@pytest.fixture(
+    params=[
+        # Linux Tcl garbles the path under C, so activation exports nothing; macOS Tcl decodes it as UTF-8.
+        pytest.param(
+            _TclLocale("C", lambda library: os.fsencode(library) if sys.platform == "darwin" else b""), id="c"
+        ),
+        pytest.param(_TclLocale("utf8", os.fsencode), id="utf8"),
+    ]
+)
+def tcl_locale(request: pytest.FixtureRequest) -> _TclLocale:
+    if request.param.name == "C":
+        return request.param
     locales = subprocess.check_output(["locale", "-a"], text=True, encoding="utf-8").splitlines()
-    selected = next((name for name in locales if name.lower() in {"c.utf8", "en_us.utf8"}), None)
+    # glibc lists C.utf8, macOS lists en_US.UTF-8
+    selected = next((name for name in locales if name.lower().replace("-", "") in {"c.utf8", "en_us.utf8"}), None)
     if selected is None:
         pytest.skip("requires a UTF-8 locale")
-    return selected
+    return request.param._replace(name=selected)
 
 
 @pytest.mark.skipif(IS_WIN or not IS_CPYTHON or _BASH is None, reason="requires CPython's Tcl discovery and POSIX bash")
-def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: str) -> None:
-    tcl = pytest.importorskip("tkinter").Tcl()
-    library = tmp_path / "andré" / Path(tcl.eval("info library")).name
-    shutil.copytree(tcl.eval("info library"), library)
-    env = {**os.environ, "HOME": str(tmp_path), "LC_ALL": tcl_locale, "TCL_LIBRARY": str(library)}
+@pytest.mark.skipif(find_spec("_tkinter") is None, reason="requires tkinter")
+def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: _TclLocale) -> None:
+    # Loading Tcl here would start a notifier thread in every later fork child, which can hang it before exec.
+    source = subprocess.check_output(
+        [sys.executable, "-c", "import tkinter; print(tkinter.Tcl().eval('info library'))"],
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    ).strip()
+    library = tmp_path / "andré" / Path(source).name
+    shutil.copytree(source, library)
+    env = {**os.environ, "HOME": str(tmp_path), "LC_ALL": tcl_locale.name, "TCL_LIBRARY": str(library)}
     env.pop("VIRTUAL_ENV", None)
     dest = tmp_path / "env"
     subprocess.run(
@@ -164,13 +186,17 @@ def test_bash_keeps_nonascii_tcl_library_bytes(tmp_path: Path, tcl_locale: str) 
             "test",
             str(dest / "bin/activate"),
         ],
-        env=env,
+        # The exported path must come from activation, not from this environment.
+        env={key: value for key, value in env.items() if key != "TCL_LIBRARY"},
         capture_output=True,
         timeout=60,
         check=True,
     )
-    assert (result.stdout.splitlines(), result.stderr) == (
-        [os.fsencode(dest), os.fsencode(library), os.fsencode(dest)],
+    prefix, exported, python_prefix = result.stdout.splitlines()
+    assert (prefix, exported, python_prefix, result.stderr) == (
+        os.fsencode(dest),
+        tcl_locale.activated(library),
+        os.fsencode(dest),
         b"",
     )
 
