@@ -194,8 +194,9 @@ Access the prompt string via the ``VIRTUAL_ENV_PROMPT`` environment variable.
 
 With ``promptvars`` off, bash shows a backslash doubled and a backtick with a leading backslash, because virtualenv
 escapes the prompt for a later ``shopt -s promptvars``. In posix mode bash shows ``!!`` as ``!``, and under root it
-shows ``#`` for a dollar sign. Zsh shows the prompt as typed. With ``PROMPT_PERCENT`` off at activation, zsh has no safe
-way to show the name, so activation leaves its prompt unchanged.
+shows ``#`` for a dollar sign. Zsh shows the prompt as typed. With ``PROMPT_PERCENT`` off at activation, zsh cannot
+insert the name as data, so activation leaves its prompt unchanged; turning the option off after activation shows
+``(%9v)`` until you activate again.
 
 Bash escapes the prompt in the C locale, then restores your locale. If ``LC_ALL`` is read-only, Bash uses that locale
 for escaping too. Use a UTF-8 locale when displaying non-ASCII environment names.
