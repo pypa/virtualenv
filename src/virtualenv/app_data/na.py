@@ -66,8 +66,11 @@ class AppDataDisabled(AppData):
         """
         return ContentStoreNA()
 
-    # the no-op store never extracts, so the arguments are unused
-    def extract(self, path: Path, to_folder: Path | Callable[[], Path] | None) -> NoReturn:  # ruff:ignore[unused-method-argument]
+    def extract(
+        self,
+        path: Path,  # ruff:ignore[unused-method-argument]  # the disabled store cannot read the source
+        to_folder: Path | Callable[[], Path] | None,  # ruff:ignore[unused-method-argument]  # it has no destination
+    ) -> NoReturn:
         """Refuse to extract, since no app data folder is available.
 
         :param path: the file to extract, ignored

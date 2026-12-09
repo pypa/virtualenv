@@ -1,2 +1,2 @@
-Allow passing a ``Path`` directly (in addition to a ``Callable[[], Path]``) as ``to_folder`` in ``AppData.extract``
-and ``AppData.ensure_extracted``, matching the type annotations and avoiding a ``TypeError``.
+Plugins can pass an extraction directory as a ``Path`` to ``AppData.ensure_extracted`` or ``AppData.extract`` when
+running from the zipapp. Both methods also accept a function that returns the directory.
