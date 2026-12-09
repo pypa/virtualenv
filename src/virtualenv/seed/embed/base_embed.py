@@ -9,6 +9,7 @@ __lazy_modules__ = [
 ]
 
 import logging
+import os
 from abc import ABC
 from argparse import SUPPRESS, ArgumentTypeError
 from pathlib import Path
@@ -215,7 +216,8 @@ class BaseEmbed(Seeder, ABC):
         if not value:
             msg = "extra search directory cannot be empty"
             raise ArgumentTypeError(msg)
-        return Path(value)
+        # the shell expands ~ on the command line, but not in the config file or a quoted environment variable
+        return Path(os.path.expanduser(value))
 
 
 def _seed_version(value: str) -> str:

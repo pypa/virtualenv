@@ -268,7 +268,8 @@ Derive configuration keys from command-line options by stripping leading ``-`` a
     python = /opt/python-3.14/bin/python
 
 Values are not interpolated, so a ``%`` needs no escaping and references such as ``%APPDATA%`` or ``%(name)s`` are kept
-as written.
+as written. A leading ``~`` in ``app_data`` and ``extra_search_dir`` expands to your home folder, as it would on the
+command line.
 
 Multi-value options
 ===================

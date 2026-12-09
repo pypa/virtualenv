@@ -64,7 +64,8 @@ def make_app_data(folder: str | None, *, read_only: bool, env: Mapping[str, str]
         # and --reset-app-data would delete it
         msg: Final[str] = f"app data folder {folder!r} must not be empty or whitespace"
         raise ArgumentTypeError(msg)
-    folder = os.path.abspath(folder)
+    # the shell expands ~ on the command line, but not in the config file or a quoted environment variable
+    folder = os.path.abspath(os.path.expanduser(folder))
 
     if (not_a_dir := _app_data_for_non_directory(folder, explicit=explicit, read_only=read_only)) is not None:
         return not_a_dir

@@ -175,3 +175,34 @@ def test_ini_activators_on_separate_lines(tmp_path: Path, monkeypatch: pytest.Mo
     session: Final[Session] = session_via_cli([str(tmp_path / "venv")])
 
     assert [type(activator).__name__ for activator in session.activators] == ["BashActivator", "PythonActivator"]
+
+
+@pytest.fixture
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (home := tmp_path / "home").mkdir()
+    (work := tmp_path / "work").mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.chdir(work)
+    return home
+
+
+def test_ini_path_options_expand_user(home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (home / "wheels").mkdir()
+    config_file: Final[Path] = tmp_path / "conf.ini"
+    config_file.write_text("[virtualenv]\napp_data = ~/cache\nextra_search_dir = ~/wheels\n", encoding="utf-8")
+    monkeypatch.setenv("VIRTUALENV_CONFIG_FILE", str(config_file))
+
+    session: Final[Session] = session_via_cli(["venv"])
+
+    assert (str(session.seeder.app_data), session.seeder.extra_search_dir) == (str(home / "cache"), [home / "wheels"])
+    assert list((tmp_path / "work").iterdir()) == []
+
+
+def test_override_app_data_expands_user(home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VIRTUALENV_OVERRIDE_APP_DATA", "~/override")
+
+    session: Final[Session] = session_via_cli(["venv"])
+
+    assert str(session.seeder.app_data) == str(home / "override")
+    assert list((tmp_path / "work").iterdir()) == []
