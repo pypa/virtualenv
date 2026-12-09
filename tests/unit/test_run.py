@@ -10,6 +10,7 @@ import tempfile
 from copy import copy
 from functools import partial
 from pathlib import Path
+from tempfile import mkdtemp
 from typing import TYPE_CHECKING, Final
 
 import pytest
@@ -293,6 +294,29 @@ def test_replaced_temporary_app_data_is_removed(tmp_path: Path, temp_root: Path)
     ):
         gc.collect()  # interpreters without reference counting release the replaced stores only on collection
         assert list(temp_root.iterdir()) == [Path(options.app_data.lock.path)]
+
+
+@pytest.mark.parametrize(
+    "give", [pytest.param(_on_command_line, id="cli"), pytest.param(_in_environment, id="env-var")]
+)
+def test_uncreatable_app_data_leaves_no_temporary_folder(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mocker: MockerFixture,
+    give: Callable[[pytest.MonkeyPatch, Path], list[str]],
+) -> None:
+    blocker: Final[Path] = tmp_path / "blocker"
+    blocker.write_text("", encoding="utf-8")
+    temp: Final[Path] = tmp_path / "temp"
+    temp.mkdir()
+    make_temp: Final[MockType] = mocker.patch(
+        "virtualenv.app_data.via_tempdir.mkdtemp", autospec=True, side_effect=partial(mkdtemp, dir=temp)
+    )
+
+    # a folder below a file cannot be created, so the run falls back to temporary app-data and removes it at the end
+    cli_run([*give(monkeypatch, blocker / "cache"), "--no-seed", str(tmp_path / "env")])
+
+    assert (make_temp.call_count, list(temp.iterdir())) == (1, [])
 
 
 def test_help(capsys) -> None:
