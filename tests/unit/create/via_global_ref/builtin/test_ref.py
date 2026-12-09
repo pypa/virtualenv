@@ -181,5 +181,4 @@ def test_path_ref_to_dest_list(tmp_path: Path) -> None:
     dst_a = tmp_path / "dir_a" / "nested" / "out.txt"
     dst_b = tmp_path / "dir_b" / "out.txt"
     PathRefToDest(src, dest=lambda _creator, _src: [dst_a, dst_b]).run(object(), symlinks=False)
-    assert dst_a.read_text(encoding="utf-8") == "hello"
-    assert dst_b.read_text(encoding="utf-8") == "hello"
+    assert [dst_a.read_text(encoding="utf-8"), dst_b.read_text(encoding="utf-8")] == ["hello", "hello"]
