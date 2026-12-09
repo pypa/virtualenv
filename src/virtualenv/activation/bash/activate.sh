@@ -169,6 +169,7 @@ else
     if [ -z "${VIRTUAL_ENV_DISABLE_PROMPT-}" ] &&
         { [ -n "${BASH_VERSION-}" ] || [ -n "${ZSH_VERSION-}" ]; }; then
         _OLD_VIRTUAL_PS1="${PS1-}"
+        _VIRTUAL_PROMPT=
         if [ -n "${BASH_VERSION-}" ]; then
             # Escape both prompt passes even if promptvars changes after activation.
             # A nonprinting marker separates a high byte from the next escape under legacy multibyte locales.
@@ -191,20 +192,21 @@ else
                     esac
                 done
             }
-            _VIRTUAL_PROMPT=
             # Bash can warn when restoring an unavailable locale on return.
             _virtualenv_escape_prompt "$VIRTUAL_ENV_PROMPT" 2>/dev/null
             unset -f _virtualenv_escape_prompt
         else
-            # zsh inserts a psvar entry into the prompt as data under every prompt option, so the value needs no
-            # escaping, and the %9v reference holds nothing for another shell to expand when PS1 is exported. The guard
-            # above keeps POSIX shells such as dash away from the array assignment
+            # zsh inserts a psvar entry into the prompt as data, so the value needs no escaping, and the %9v reference
+            # holds nothing for another shell to expand when PS1 is exported. The guard above keeps POSIX shells such as
+            # dash away from the array assignment
             _OLD_VIRTUAL_PSVAR="${psvar[9]-}"
             psvar[9]="$VIRTUAL_ENV_PROMPT"
-            # %Nv counts psvar entries from 1 under every option, but KSH_ARRAYS makes the subscript above count from 0
-            if [[ -o ksharrays ]]; then
+            # %Nv counts psvar entries from 1 under every option, but KSH_ARRAYS makes the subscript above count from 0.
+            # Without PROMPT_PERCENT zsh shows %9v as typed and cannot insert the name as data; written into PS1 raw,
+            # the name would run once PROMPT_SUBST is set, so the prompt stays as is
+            if [[ -o promptpercent && -o ksharrays ]]; then
                 _VIRTUAL_PROMPT='%10v'
-            else
+            elif [[ -o promptpercent ]]; then
                 _VIRTUAL_PROMPT='%9v'
             fi
         fi
