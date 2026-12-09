@@ -10,6 +10,7 @@ __lazy_modules__ = [
 
 import os
 import shutil
+import sys
 from argparse import SUPPRESS, Action, ArgumentDefaultsHelpFormatter, ArgumentParser, Namespace
 from collections import OrderedDict
 from typing import TYPE_CHECKING, Any, cast
@@ -37,6 +38,35 @@ class ExtendAction(Action):
         options = cast("VirtualEnvOptions", namespace)
         previous = getattr(options, self.dest) if options.get_source(self.dest) == "cli" else []
         setattr(options, self.dest, [*previous, *cast("Sequence[object]", values)])
+
+
+class VersionAction(Action):
+    """Print the version text as given, then exit.
+
+    argparse's own version action formats the text as help: it wraps it to the terminal width and ``%`` formats it, so
+    the install path in the text would break across lines or fail on a ``%``.
+
+    :param option_strings: the flags of the action
+    :param version: the text to print
+    :param kwargs: the keyword arguments passed through to :class:`argparse.Action`
+
+    """
+
+    # argparse passes the remaining keywords through untyped
+    def __init__(self, option_strings: Sequence[str], version: str, **kwargs: Any) -> None:  # ruff:ignore[any-type]
+        super().__init__(option_strings, nargs=0, default=SUPPRESS, **kwargs)
+        self.version = version
+
+    def __call__(
+        self,
+        parser: ArgumentParser,
+        namespace: Namespace,  # ruff:ignore[unused-method-argument] - required argparse signature
+        values: Sequence[object] | None,  # ruff:ignore[unused-method-argument] - required argparse signature
+        option_string: str | None = None,  # ruff:ignore[unused-method-argument] - required argparse signature
+    ) -> None:
+        # pythonw runs without a stdout, so print to stderr there as argparse does
+        print(self.version, file=sys.stdout or sys.stderr)
+        parser.exit()
 
 
 class VirtualEnvConfigParser(ArgumentParser):
@@ -245,6 +275,7 @@ def _as_passed_flag(const: bool, outcome: tuple[bool, str] | None) -> tuple[bool
 __all__ = [
     "ExtendAction",
     "HelpFormatter",
+    "VersionAction",
     "VirtualEnvConfigParser",
     "VirtualEnvOptions",
 ]
