@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 from copy import copy
 from functools import partial
 from pathlib import Path
@@ -251,6 +252,54 @@ def _in_config_file(monkeypatch: pytest.MonkeyPatch, folder: Path) -> list[str]:
 )
 def give_app_data(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> Callable[[Path], list[str]]:
     return partial(request.param, monkeypatch)
+
+
+@pytest.fixture
+def temp_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (root := tmp_path / "temp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(root))
+    return root
+
+
+@pytest.mark.parametrize(
+    ("args", "error"),
+    [
+        pytest.param(["--creator", "missing"], SystemExit, id="unknown-creator"),
+        pytest.param(["--activators", "missing"], SystemExit, id="unknown-activator"),
+        pytest.param(["-p", "missing-python-interpreter"], RuntimeError, id="missing-interpreter"),
+        pytest.param(["--upgrade-embed-wheels"], SystemExit, id="upgrade-embed-wheels"),
+    ],
+)
+def test_failed_run_removes_temporary_app_data(  # ruff:ignore[too-many-arguments]  # fixtures plus the two parameters
+    tmp_path: Path,
+    temp_root: Path,
+    mocker: MockerFixture,
+    collect_garbage: Callable[[], None],
+    args: list[str],
+    error: type[BaseException],
+) -> None:
+    upgrade = mocker.patch("virtualenv.run.manual_upgrade", autospec=True, return_value=0)
+    (blocker := tmp_path / "file").write_text("", encoding="utf-8")
+
+    with pytest.raises(error):
+        session_via_cli(["--app-data", str(blocker / "cache"), *args, str(tmp_path / "env")])
+    upgrade.reset_mock()  # the recorded call would keep its store alive
+    collect_garbage()
+
+    assert list(temp_root.iterdir()) == []
+
+
+def test_replaced_temporary_app_data_is_removed(
+    tmp_path: Path, temp_root: Path, collect_garbage: Callable[[], None]
+) -> None:
+    (blocker := tmp_path / "file").write_text("", encoding="utf-8")
+    options = VirtualEnvOptions()
+
+    with session_via_cli(
+        ["--app-data", str(blocker / "first"), "--app-data", str(blocker / "second"), str(tmp_path / "env")], options
+    ):
+        collect_garbage()
+        assert list(temp_root.iterdir()) == [Path(options.app_data.lock.path)]
 
 
 @pytest.mark.parametrize(

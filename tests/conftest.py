@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import logging
 import os
 import shutil
@@ -18,7 +19,7 @@ from virtualenv.app_data import AppDataDiskFolder
 from virtualenv.info import IS_GRAALPY, IS_PYPY, IS_RUSTPYTHON, IS_WIN, fs_supports_symlink
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Callable, Iterator, Mapping
 
 # the build and CI tooling tests do not depend on the interpreter; the tasks tox environment runs them once
 collect_ignore: Final[tuple[str, ...]] = ("tasks",)
@@ -395,6 +396,17 @@ def read_only_environ() -> Mapping[str, str]:
             return len(os.environ)
 
     return ReadOnlyEnviron()
+
+
+@pytest.fixture
+def collect_garbage() -> Callable[[], None]:
+    def collect() -> None:
+        # interpreters without reference counting free objects only on collection, and PyPy runs the weakref callbacks of
+        # what one collection frees only on the next
+        gc.collect()
+        gc.collect()
+
+    return collect
 
 
 @pytest.fixture(scope="session")
