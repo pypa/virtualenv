@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import concurrent.futures
 import ctypes
-import gc
 import os
 import shutil
 import subprocess
@@ -418,15 +417,15 @@ def test_app_data_without_home_uses_temporary(
         data.close()
 
 
-def test_temporary_app_data_lives_while_an_index_copy_is_used() -> None:
+def test_temporary_app_data_lives_while_an_index_copy_is_used(collect_garbage: Callable[[], None]) -> None:
     data = TempAppData()
     folder: Final[Path] = data.lock.path
     scoped = data.for_wheel_index({"PIP_INDEX_URL": "https://example.invalid/simple"})
     del data
-    gc.collect()  # interpreters without reference counting release the store only on collection
+    collect_garbage()
     kept: Final[bool] = folder.is_dir()
     del scoped
-    gc.collect()
+    collect_garbage()
 
     assert (kept, folder.exists()) == (True, False)
 

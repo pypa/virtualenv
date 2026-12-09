@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import gc
 import logging
 import os
 import re
@@ -271,8 +270,13 @@ def temp_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         pytest.param(["--upgrade-embed-wheels"], SystemExit, id="upgrade-embed-wheels"),
     ],
 )
-def test_failed_run_removes_temporary_app_data(
-    tmp_path: Path, temp_root: Path, mocker: MockerFixture, args: list[str], error: type[BaseException]
+def test_failed_run_removes_temporary_app_data(  # ruff:ignore[too-many-arguments]  # fixtures plus the two parameters
+    tmp_path: Path,
+    temp_root: Path,
+    mocker: MockerFixture,
+    collect_garbage: Callable[[], None],
+    args: list[str],
+    error: type[BaseException],
 ) -> None:
     upgrade = mocker.patch("virtualenv.run.manual_upgrade", autospec=True, return_value=0)
     (blocker := tmp_path / "file").write_text("", encoding="utf-8")
@@ -280,19 +284,21 @@ def test_failed_run_removes_temporary_app_data(
     with pytest.raises(error):
         session_via_cli(["--app-data", str(blocker / "cache"), *args, str(tmp_path / "env")])
     upgrade.reset_mock()  # the recorded call would keep its store alive
-    gc.collect()  # interpreters without reference counting release the abandoned stores only on collection
+    collect_garbage()
 
     assert list(temp_root.iterdir()) == []
 
 
-def test_replaced_temporary_app_data_is_removed(tmp_path: Path, temp_root: Path) -> None:
+def test_replaced_temporary_app_data_is_removed(
+    tmp_path: Path, temp_root: Path, collect_garbage: Callable[[], None]
+) -> None:
     (blocker := tmp_path / "file").write_text("", encoding="utf-8")
     options = VirtualEnvOptions()
 
     with session_via_cli(
         ["--app-data", str(blocker / "first"), "--app-data", str(blocker / "second"), str(tmp_path / "env")], options
     ):
-        gc.collect()  # interpreters without reference counting release the replaced stores only on collection
+        collect_garbage()
         assert list(temp_root.iterdir()) == [Path(options.app_data.lock.path)]
 
 
