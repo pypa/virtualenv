@@ -19,7 +19,7 @@ __lazy_modules__ = [
 import logging
 import os
 from argparse import SUPPRESS, ArgumentParser
-from functools import partial
+from functools import cache, partial
 from typing import TYPE_CHECKING, Final
 
 from virtualenv.app_data import make_app_data as make_app_data
@@ -250,7 +250,9 @@ def load_app_data(
     app_data: Final[Action] = parser.add_argument(
         "--app-data",
         help="a data folder used as cache by the virtualenv",
-        type=partial(make_app_data, read_only=options.read_only_app_data, env=options.env),
+        # every later parsing pass converts the value again, which must not create another temporary folder each time;
+        # the cache belongs to this parser, so each run keeps one store per value
+        type=cache(partial(make_app_data, read_only=options.read_only_app_data, env=options.env)),
         default=None,
     )
     parser.add_argument(
