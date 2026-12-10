@@ -79,7 +79,7 @@ class BashActivator(ViaTemplateActivator):  # fmt: skip
 
 def _quote_ascii(string: str) -> str:
     quoted = shlex.quote(string)
-    # zsh EQUALS and MAGIC_EQUAL_SUBST expand unquoted =name and :=name segments in words and assignments.
+    # zsh can expand an unquoted equals sign into a command path.
     if "=" in string and quoted == string:
         return f"'{string}'"
     return quoted
