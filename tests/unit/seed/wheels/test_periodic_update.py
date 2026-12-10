@@ -897,12 +897,80 @@ def test_do_update_drops_malformed_log(
         pytest.param({"versions": "abc"}, id="versions-not-a-list"),
         pytest.param({"versions": ["abc"]}, id="version-not-a-mapping"),
         pytest.param({"completed": 5, "started": None, "versions": []}, id="completed-not-a-datetime"),
+        pytest.param(
+            {
+                "versions": [
+                    {
+                        "filename": "pip-99.0-py3-none-any.whl",
+                        "found_date": None,
+                        "release_date": None,
+                        "source": "periodic",
+                    }
+                ]
+            },
+            id="version-missing-found-date",
+        ),
+        pytest.param(
+            {
+                "versions": [
+                    {
+                        "filename": "pip-99.0-py3-none-any.whl",
+                        "found_date": "2020-01-01T00:00:00.000000Z",
+                        "release_date": None,
+                        "source": None,
+                    }
+                ]
+            },
+            id="version-non-string-source",
+        ),
     ]
 )
 def malformed_app_data(request: pytest.FixtureRequest, tmp_path: Path, for_py_version: str) -> AppDataDiskFolder:
     app_data: Final[AppDataDiskFolder] = AppDataDiskFolder(str(tmp_path))
     app_data.embed_update_log("pip", for_py_version).write(request.param)
     return app_data
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        pytest.param(
+            {
+                "filename": "pip-99.0-py3-none-any.whl",
+                "found_date": None,
+                "release_date": None,
+                "source": "periodic",
+            },
+            id="missing-found-date",
+        ),
+        pytest.param(
+            {
+                "filename": "pip-99.0-py3-none-any.whl",
+                "found_date": "2020-01-01T00:00:00.000000Z",
+                "release_date": None,
+                "source": None,
+            },
+            id="non-string-source",
+        ),
+    ],
+)
+def test_update_log_drops_version_with_invalid_fields(
+    tmp_path: Path,
+    for_py_version: str,
+    caplog: pytest.LogCaptureFixture,
+    record: dict[str, str | None],
+) -> None:
+    caplog.set_level(logging.WARNING)
+    app_data = AppDataDiskFolder(str(tmp_path))
+    app_data.embed_update_log("pip", for_py_version).write({"versions": [record]})
+
+    with pytest.raises(ValueError, match="invalid cached wheel record"):
+        NewVersion.from_dict(record)
+
+    update_log = UpdateLog.from_app_data(app_data, "pip", for_py_version)
+    assert update_log.to_dict() == UpdateLog(None, None, [], None).to_dict()
+    assert app_data.embed_update_log("pip", for_py_version).read() is None
+    assert caplog.messages == ["removing malformed embed update log of pip"]
 
 
 _UPDATE_YES: Final[MappingProxyType[str, UpdateLog]] = MappingProxyType({

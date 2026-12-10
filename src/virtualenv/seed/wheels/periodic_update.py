@@ -387,13 +387,16 @@ class NewVersion:  # ruff:ignore[eq-without-hash]
         if not isinstance(filename, str) or ("/" in filename) != (dictionary.get("verification") == "UNVERIFIED"):
             msg = "invalid cached wheel verification status"
             raise ValueError(msg)
+        found_date = load_datetime(dictionary["found_date"])
+        source = dictionary["source"]
+        if found_date is None or not isinstance(source, str):
+            msg = "invalid cached wheel record"
+            raise ValueError(msg)
         return cls(
             filename=filename,
-            # load_datetime returns datetime | None, and found_date is never None here
-            found_date=load_datetime(dictionary["found_date"]),  # ty: ignore[invalid-argument-type]
+            found_date=found_date,
             release_date=load_datetime(dictionary["release_date"]),
-            # the JSON value is typed str | None, but the constructor needs str
-            source=dictionary["source"],  # ty: ignore[invalid-argument-type]
+            source=source,
         )
 
     def __repr__(self) -> str:
