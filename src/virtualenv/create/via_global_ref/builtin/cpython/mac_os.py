@@ -99,9 +99,7 @@ class CPythonmacOsFramework(CPython, ABC):
     @classmethod
     def _executables(cls, interpreter: PythonInfo) -> Generator[tuple[Path, list[str], str, str]]:
         for _, targets, must, when in super()._executables(interpreter):
-            # Make sure we use the embedded interpreter inside the framework, even if sys.executable points to the
-            # stub executable in ${sys.prefix}/bin or to an outer virtual environment.
-            # See http://groups.google.com/group/python-virtualenv/browse_thread/thread/17cab2f85da75951
+            # The executable in bin is a launcher stub.
             fixed_host_exe = (
                 Path(interpreter.system_prefix) / "Resources" / "Python.app" / "Contents" / "MacOS" / "Python"
             )
@@ -324,7 +322,6 @@ class CPython3macOsFramework(CPythonmacOsFramework, CPython3, CPythonPosix):
         """
         yield from super().sources(interpreter)
 
-        # add a symlink to the host python image
         exe = Path(interpreter.system_prefix) / "Python3"
         yield PathRefToDest(exe, dest=lambda self, _: self.dest / ".Python", must=RefMust.SYMLINK)
 
