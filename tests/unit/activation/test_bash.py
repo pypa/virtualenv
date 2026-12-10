@@ -348,32 +348,52 @@ def gb18030_session(tmp_path: Path) -> dict[str, str]:
 @pytest.mark.parametrize(
     "shell",
     [
-        pytest.param("bash", marks=pytest.mark.skipif(_BASH is None, reason="bash is unavailable"), id="bash"),
         pytest.param(
-            "dash", marks=pytest.mark.skipif(shutil.which("dash") is None, reason="dash is unavailable"), id="dash"
+            ["bash", "--norc", "--noprofile"],
+            marks=pytest.mark.skipif(_BASH is None, reason="bash is unavailable"),
+            id="bash",
         ),
         pytest.param(
-            "zsh", marks=pytest.mark.skipif(shutil.which("zsh") is None, reason="zsh is unavailable"), id="zsh"
+            ["dash"],
+            marks=pytest.mark.skipif(shutil.which("dash") is None, reason="dash is unavailable"),
+            id="dash",
+        ),
+        pytest.param(
+            ["zsh", "-f"],
+            marks=pytest.mark.skipif(shutil.which("zsh") is None, reason="zsh is unavailable"),
+            id="zsh",
         ),
     ],
 )
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        pytest.param("a你0", id="unicode"),
+        pytest.param("=zsh", id="leading-equals"),
+        pytest.param("=virtualenv-prompt", id="leading-equals-missing"),
+        pytest.param("a:=zsh", id="colon-equals"),
+        pytest.param("=zsh你", id="leading-equals-unicode"),
+        pytest.param("你:=zsh", id="unicode-colon-equals"),
+        pytest.param("=a'b", id="equals-with-quote"),
+    ],
+)
 @pytest.mark.skipif(IS_WIN, reason="Windows shell paths differ from the host paths")
-def test_bash_prompt_unicode_survives_posix_shells(tmp_path: Path, shell: str) -> None:
-    script = generate_script("bash", tmp_path / "env", "a你0")
+def test_bash_prompt_survives_posix_shells(tmp_path: Path, shell: list[str], prompt: str) -> None:
     result = subprocess.run(
         [
-            shell,
+            *shell,
             "-c",
-            '. "$1"; printf %s "$VIRTUAL_ENV_PROMPT"',
-            shell,
-            str(script),
+            '. "$1" && printf %s "$VIRTUAL_ENV_PROMPT"',
+            shell[0],
+            str(generate_script("bash", tmp_path / "env", prompt)),
         ],
         env={**os.environ, "LC_ALL": "C.UTF-8"},
         capture_output=True,
+        timeout=60,
         check=False,
     )
 
-    assert (result.returncode, result.stdout, result.stderr) == (0, "a你0".encode(), b"")
+    assert (result.returncode, result.stdout, result.stderr) == (0, prompt.encode(), b"")
 
 
 @pytest.mark.skipif(IS_WIN or _BASH is None, reason="requires POSIX bash")
@@ -1211,3 +1231,26 @@ def test_zsh_deactivate_restores_psvar(tmp_path: Path) -> None:
     )
 
     assert result.stdout == "plain\na,b,,,,,,,\n"
+
+
+@pytest.mark.skipif(IS_WIN or shutil.which("zsh") is None, reason="requires POSIX zsh")
+def test_zsh_magic_equal_subst_preserves_destination(tmp_path: Path) -> None:
+    dest = tmp_path / "a==zsh"
+    session = cli_run(["--no-seed", "--activators", "bash", str(dest)])
+    result = subprocess.run(
+        [
+            "zsh",
+            "-f",
+            "-c",
+            'setopt MAGIC_EQUAL_SUBST; . "$1" && print -rn -- "$VIRTUAL_ENV"',
+            "zsh",
+            str(session.creator.bin_dir / "activate"),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, str(dest), "")
