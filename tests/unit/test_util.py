@@ -961,6 +961,12 @@ def test_run_fail(tmp_path) -> None:
     assert code
 
 
+def test_run_cmd_keeps_output_that_is_not_utf8() -> None:
+    # Python on Windows writes piped output in the locale code page, so venv reports a path with é as byte 0xe9
+    script: Final[str] = "import sys; sys.stderr.buffer.write(b'Error: env\\xe9'); sys.exit(1)"
+    assert run_cmd([sys.executable, "-c", script]) == (1, "", "Error: env\\xe9")
+
+
 def test_safe_delete_removes_read_only_files(tmp_path: Path) -> None:
     target = tmp_path / "target"
     nested = target / "sub"

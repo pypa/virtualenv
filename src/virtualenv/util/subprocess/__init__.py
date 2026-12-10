@@ -52,6 +52,8 @@ def run_cmd(cmd: list[str], env: Mapping[str, str] | None = None) -> tuple[int, 
             stderr=subprocess.PIPE,
             stdout=subprocess.PIPE,
             encoding="utf-8",
+            # Python writes piped output in the locale encoding unless in UTF-8 mode, cp1252 on many Windows hosts
+            errors="backslashreplace",
             env=env,
         )
         out, err = process.communicate()  # input disabled
