@@ -14,7 +14,7 @@ from argparse import SUPPRESS, ArgumentTypeError
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
-from virtualenv.config.cli.parser import ExtendAction
+from virtualenv.config.cli.parser import PathListAction
 from virtualenv.seed.seeder import Seeder
 from virtualenv.seed.wheels import Version
 from virtualenv.seed.wheels.embed import MIN, OLDEST_SUPPORTED
@@ -170,7 +170,7 @@ class BaseEmbed(Seeder, ABC):
             metavar="d",
             type=cls._search_dir,
             nargs="+",
-            action=ExtendAction,
+            action=PathListAction,
             help="a directory containing wheels to extend the internal wheel list (can be set 1+ times)",
             default=[],
         )
