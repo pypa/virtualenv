@@ -51,7 +51,7 @@ def _prompt_values(shell: str) -> st.SearchStrategy[str]:
     common: Final[list[str]] = ["\\", "x", "${", "}", "'", '"', "%", "!", "(", ")", ";", "é"]
     tokens: Final[dict[str, list[str]]] = {
         "bash": [*common, "$(touch PWNED)", "`touch PWNED`"],
-        "zsh": [*common, "$(touch PWNED)", "`touch PWNED`"],
+        "zsh": [*common, "$(touch PWNED)", "`touch PWNED`", "=zsh", ":"],
         "fish": [*common, "$(touch PWNED)", "(touch PWNED)", "\\'"],
         "cshell": [*common, "$(touch PWNED)", "`touch PWNED`"],
         "nushell": [*common, "(touch PWNED)"],
@@ -77,7 +77,7 @@ def test_prompt_seeds_stay_data(shell: str) -> None:
             PROMPT_PAYLOADS["two-backslashes-dollar"],
             PROMPT_PAYLOADS["backslash-backtick"],
         ],
-        "zsh": [PROMPT_PAYLOADS["backslash-dollar"], PROMPT_PAYLOADS["backslash-backtick"], "x%ny"],
+        "zsh": [PROMPT_PAYLOADS["backslash-dollar"], PROMPT_PAYLOADS["backslash-backtick"], "x%ny", "=zsh", "a:=zsh"],
         "fish": [PROMPT_PAYLOADS["fish-backslash-quote"], "x(touch PWNED)y"],
         "cshell": [PROMPT_PAYLOADS["command-substitution"], PROMPT_PAYLOADS["backticks"]],
         "nushell": ["x(touch PWNED)y"],

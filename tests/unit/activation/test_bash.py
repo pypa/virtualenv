@@ -437,6 +437,116 @@ def test_bash_prompt_unicode_uses_zsh_builtin_printf(tmp_path: Path) -> None:
     assert (result.returncode, result.stdout, result.stderr) == (0, "a你0".encode(), b"")
 
 
+_PRINTF_E_ACUTE: Final[str] = "\"$(unset -f printf 2>/dev/null || :; \\printf '%b' '\\0303\\0251')\""
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        pytest.param("", "''", id="empty"),
+        pytest.param("venv", "'venv'", id="plain"),
+        pytest.param("=zsh", "'=zsh'", id="equals-leading"),
+        pytest.param("a:=zsh", "'a:=zsh'", id="equals-after-colon"),
+        pytest.param("it's", "'it'\"'\"'s'", id="single-quote"),
+        pytest.param("=é", f"'='{_PRINTF_E_ACUTE}", id="equals-then-unicode"),
+        pytest.param("é:=zsh", f"{_PRINTF_E_ACUTE}':=zsh'", id="unicode-then-equals"),
+    ],
+)
+def test_bash_quote_leaves_no_bare_word(value: str, expected: str) -> None:
+    assert BashActivator.quote(value) == expected
+
+
+@pytest.mark.skipif(IS_WIN, reason="Windows shell paths differ from the host paths")
+@pytest.mark.parametrize(
+    ("argv", "setup"),
+    [
+        pytest.param(
+            ["bash", "--norc", "--noprofile"],
+            "",
+            id="bash",
+            marks=pytest.mark.skipif(_BASH is None, reason="bash is unavailable"),
+        ),
+        pytest.param(
+            ["bash", "--posix", "--norc", "--noprofile"],
+            "",
+            id="bash-posix",
+            marks=pytest.mark.skipif(_BASH is None, reason="bash is unavailable"),
+        ),
+        pytest.param(
+            ["dash"],
+            "",
+            id="dash",
+            marks=pytest.mark.skipif(shutil.which("dash") is None, reason="dash is unavailable"),
+        ),
+        *(
+            pytest.param(
+                ["zsh", "-f"],
+                setup,
+                id=name,
+                marks=pytest.mark.skipif(shutil.which("zsh") is None, reason="zsh is unavailable"),
+            )
+            for name, setup in [
+                ("zsh", ""),
+                ("zsh-magic-equal-subst", "setopt magic_equal_subst; "),
+                ("zsh-sh-word-split", "setopt sh_word_split; "),
+                ("zsh-emulate-sh", "emulate sh; "),
+            ]
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        pytest.param("venv", id="plain"),
+        pytest.param("=zsh", id="equals-command"),
+        pytest.param("=no-such-command", id="equals-missing-command"),
+        pytest.param("a:=zsh", id="equals-after-colon"),
+        pytest.param("=ls:=cat", id="equals-twice"),
+        pytest.param("==zsh", id="double-equals"),
+        pytest.param("=", id="only-equals"),
+        pytest.param("x=zsh", id="equals-inside"),
+        pytest.param("x==no-such-command", id="double-equals-inside"),
+        pytest.param("=é", id="equals-then-unicode"),
+        pytest.param("é:=zsh", id="unicode-then-colon-equals"),
+        pytest.param("é=zsh", id="unicode-then-equals"),
+    ],
+)
+def test_bash_prompt_with_equals_stays_literal(tmp_path: Path, argv: list[str], setup: str, prompt: str) -> None:
+    result = subprocess.run(
+        [
+            *argv,
+            "-c",
+            f'{setup}. "$1"; printf %s "$VIRTUAL_ENV_PROMPT"',
+            argv[0],
+            str(generate_script("bash", tmp_path / "env", prompt)),
+        ],
+        env={**os.environ, "LC_ALL": "C.UTF-8"},
+        capture_output=True,
+        check=False,
+    )
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, prompt.encode(), b"")
+
+
+@pytest.mark.skipif(IS_WIN or shutil.which("zsh") is None, reason="requires POSIX zsh")
+def test_zsh_magic_equal_subst_keeps_destination(tmp_path: Path) -> None:
+    dest = tmp_path / "env==zsh"
+    result = subprocess.run(
+        [
+            "zsh",
+            "-f",
+            "-c",
+            'setopt magic_equal_subst; . "$1"; print -rn -- "$VIRTUAL_ENV"',
+            "zsh",
+            str(generate_script("bash", dest, "venv")),
+        ],
+        capture_output=True,
+        check=False,
+    )
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, str(dest).encode(), b"")
+
+
 @pytest.mark.skipif(IS_WIN, reason="Github Actions ships with WSL bash")
 @pytest.mark.parametrize(
     ("tcl_lib", "tk_lib", "expected_snippets"),
@@ -445,11 +555,11 @@ def test_bash_prompt_unicode_uses_zsh_builtin_printf(tmp_path: Path) -> None:
             "/path/to/tcl",
             "/path/to/tk",
             [
-                'if [ /path/to/tcl != "" ]; then',
-                "TCL_LIBRARY=/path/to/tcl",
+                "if [ '/path/to/tcl' != \"\" ]; then",
+                "TCL_LIBRARY='/path/to/tcl'",
                 "export TCL_LIBRARY",
-                'if [ /path/to/tk != "" ]; then',
-                "TK_LIBRARY=/path/to/tk",
+                "if [ '/path/to/tk' != \"\" ]; then",
+                "TK_LIBRARY='/path/to/tk'",
                 "export TK_LIBRARY",
             ],
             id="present",

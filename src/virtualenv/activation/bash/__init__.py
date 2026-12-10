@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-__lazy_modules__ = ["itertools", "pathlib", "shlex"]
+__lazy_modules__ = ["itertools", "pathlib"]
 
-import shlex  # isort: skip # fmt: skip
 from itertools import groupby  # isort: skip # fmt: skip
 from pathlib import Path  # fmt: skip
 from typing import TYPE_CHECKING  # fmt: skip
@@ -62,19 +61,24 @@ class BashActivator(ViaTemplateActivator):  # fmt: skip
 
         """
         if string.isascii():
-            return shlex.quote(string)
+            return _single_quote(string)
 
         # Keep source ASCII so a legacy multibyte decoder cannot absorb a quote delimiter.
         parts: list[str] = []
         for is_ascii, group in groupby(string, key=str.isascii):
             chunk = "".join(group)
             if is_ascii:
-                parts.append(shlex.quote(chunk))
+                parts.append(_single_quote(chunk))
             else:
                 octal = "".join(f"\\0{byte:03o}" for byte in chunk.encode())
                 # zsh needs its builtin when no external printf exists.
                 parts.append(f"\"$(unset -f printf 2>/dev/null || :; \\printf '%b' '{octal}')\"")
         return "".join(parts)
+
+
+def _single_quote(chunk: str) -> str:
+    # zsh expands a bare =name to a command path, so no word is left unquoted even when bash would not need it.
+    return "'" + chunk.replace("'", "'\"'\"'") + "'"
 
 
 __all__ = [
