@@ -6,6 +6,25 @@
 
 .. towncrier release notes start
 
+.. _release-21-17-2:
+
+**********************
+ 21.17.2 (2026-12-10)
+**********************
+
+.. _release-21-17-2-fixed:
+
+Fixed
+-----
+
+- Plugins can pass an extraction directory as a ``Path`` to ``AppData.ensure_extracted`` or ``AppData.extract`` when
+  running from the zipapp. Both methods also accept a function that returns the directory (:pr:`3810`) by
+  :user:`arod19`, Gemini and :user:`gaborbernat`.
+- Show the error of the ``venv`` creator, and of the other helper processes virtualenv runs, when their output is not
+  UTF-8. Python on Windows writes it in the locale code page, so a failed ``--creator venv`` run for a destination such
+  as ``envé`` printed a ``UnicodeDecodeError`` traceback and ``None`` in place of the error (:pr:`3809`) by
+  :user:`Xeltic69`.
+
 .. _release-21-17-1:
 
 **********************
