@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import codecs
 import logging
+import os
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, cast
 
 import pytest
 
+from virtualenv.config.cli.parser import VirtualEnvOptions
 from virtualenv.config.ini import IniConfig
 from virtualenv.info import IS_PYPY, IS_WIN, fs_supports_symlink
 from virtualenv.run import session_via_cli
@@ -175,3 +178,40 @@ def test_ini_activators_on_separate_lines(tmp_path: Path, monkeypatch: pytest.Mo
     session: Final[Session] = session_via_cli([str(tmp_path / "venv")])
 
     assert [type(activator).__name__ for activator in session.activators] == ["BashActivator", "PythonActivator"]
+
+
+@pytest.mark.parametrize(
+    ("ini", "dest", "expected"),
+    [
+        pytest.param(
+            f"python =\n    {sys.executable}\n    build{os.pathsep}2/bin/python3",
+            "python",
+            [sys.executable, f"build{os.pathsep}2/bin/python3"],
+            id="python_path_separator",
+        ),
+        pytest.param(
+            f"try_first_with = build{os.pathsep}2/bin/python3",
+            "try_first_with",
+            [f"build{os.pathsep}2/bin/python3"],
+            id="try_first_with_path_separator",
+        ),
+        pytest.param("try_first_with = fix\u2028x", "try_first_with", ["fix\u2028x"], id="line_separator"),
+        pytest.param(
+            f"extra_search_dir = a{os.pathsep}b",
+            "extra_search_dir",
+            [Path("a"), Path("b")],
+            id="extra_search_dir_splits",
+        ),
+    ],
+)
+def test_ini_list_option_items(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ini: str, dest: str, expected: list[str | Path]
+) -> None:
+    config_file: Final[Path] = tmp_path / "conf.ini"
+    config_file.write_text(f"[virtualenv]\n{ini}\n", encoding="utf-8")
+    monkeypatch.setenv("VIRTUALENV_CONFIG_FILE", str(config_file))
+    options: Final[VirtualEnvOptions] = VirtualEnvOptions()
+
+    session_via_cli(["venv"], options=options)
+
+    assert getattr(options, dest) == expected
