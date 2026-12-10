@@ -476,9 +476,20 @@ def test_pip_invoke_uses_selected_wheel(
     assert os.path.normcase(str(session.creator.purelib)) in os.path.normcase(result.stdout)
 
 
-@pytest.mark.parametrize("name", [pytest.param("planted.pth", id="pth"), pytest.param("sitecustomize.py", id="module")])
-def test_pip_invoke_skips_startup_files_of_reused_destination(tmp_path: Path, current_fastest: str, name: str) -> None:
+@pytest.mark.parametrize(
+    ("name", "extra"),
+    [
+        pytest.param("planted.pth", [], id="pth"),
+        pytest.param("sitecustomize.py", [], id="sitecustomize"),
+        # site imports usercustomize only with the user site, which needs the system site packages in an environment
+        pytest.param("usercustomize.py", ["--system-site-packages"], id="usercustomize"),
+    ],
+)
+def test_pip_invoke_skips_startup_files_of_reused_destination(
+    tmp_path: Path, current_fastest: str, name: str, extra: list[str]
+) -> None:
     cmd: Final[list[str]] = [
+        *extra,
         str(tmp_path / "env"),
         "--creator",
         current_fastest,
