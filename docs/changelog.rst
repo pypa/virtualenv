@@ -6,6 +6,22 @@
 
 .. towncrier release notes start
 
+.. _release-21-17-3:
+
+**********************
+ 21.17.3 (2026-12-10)
+**********************
+
+.. _release-21-17-3-fixed:
+
+Fixed
+-----
+
+- Fix creation with Apple's Python framework when a discovery plugin returns a virtual environment's interpreter
+  (:pr:`3811`) by :user:`arod19`, Gemini and :user:`gaborbernat`.
+- Preserve literal equals signs in activation prompts and environment paths under zsh's ``EQUALS`` and
+  ``MAGIC_EQUAL_SUBST`` options (:pr:`3813`) by :user:`TranHoaiPhu` and :user:`gaborbernat`.
+
 .. _release-21-17-2:
 
 **********************

@@ -1,1 +1,0 @@
-Fix creation with Apple's Python framework when a discovery plugin returns a virtual environment's interpreter.
