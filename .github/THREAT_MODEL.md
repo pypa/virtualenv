@@ -54,8 +54,10 @@ model.
   configuration directory or at `VIRTUALENV_CONFIG_FILE`, and [pip's own configuration][pip-config] (`PIP_INDEX_URL`,
   `pip.conf`).
 - The target interpreter. virtualenv executes it during discovery and creation, and the environment keeps pointing at
-  it. A malicious interpreter has the user's rights with or without virtualenv. This trust does not extend to sibling
-  files in an untrusted checkout that contains a user-installed interpreter.
+  it. A malicious interpreter has the user's rights with or without virtualenv. The trust extends to the interpreter's
+  installation, the directory that holds it and the directories above that, because CPython reads `pyvenv.cfg` and finds
+  its standard library relative to the executable ([sys.path initialization][sys-path-init]). Anyone who can write there
+  already runs code as each user who starts that interpreter.
 - The filesystem at the destination. We assume no other user can write to the destination's parent directories.
   virtualenv refuses destinations it cannot write to, resolves the path before use, and since
   [GHSA-597g-3phw-6986][ghsa-597g] creates directories with atomic calls in place of check-then-create. It does not
@@ -540,6 +542,7 @@ the workflows as I1 describes, and [scorecard.yaml][workflow-scorecard] runs [Op
 [src-text]: https://github.com/pypa/virtualenv/blob/main/src/virtualenv/util/text.py
 [src-zipapp]: https://github.com/pypa/virtualenv/blob/main/src/virtualenv/util/zipapp.py
 [stride]: https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats#stride-model
+[sys-path-init]: https://docs.python.org/3/library/sys_path_init.html
 [task-wheel-age]: https://github.com/pypa/virtualenv/blob/main/tasks/check_wheel_age.py
 [tests-acquire]: https://github.com/pypa/virtualenv/blob/main/tests/unit/seed/wheels/test_acquire.py
 [tests-activation-prompt]: https://github.com/pypa/virtualenv/blob/main/tests/property/test_activation_prompt.py
