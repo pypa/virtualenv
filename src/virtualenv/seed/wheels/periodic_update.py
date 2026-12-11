@@ -380,7 +380,7 @@ class NewVersion:  # ruff:ignore[eq-without-hash]
 
         :returns: the version
 
-        :raises ValueError: if the cached record has an invalid verification status
+        :raises ValueError: if the cached record has an invalid date, source, or verification status
 
         """
         filename = dictionary["filename"]
