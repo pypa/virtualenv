@@ -897,6 +897,32 @@ def test_do_update_drops_malformed_log(
         pytest.param({"versions": "abc"}, id="versions-not-a-list"),
         pytest.param({"versions": ["abc"]}, id="version-not-a-mapping"),
         pytest.param({"completed": 5, "started": None, "versions": []}, id="completed-not-a-datetime"),
+        pytest.param(
+            {
+                "versions": [
+                    {
+                        "filename": "pip-99-py3-none-any.whl",
+                        "found_date": None,
+                        "release_date": None,
+                        "source": "periodic",
+                    }
+                ]
+            },
+            id="null-found-date",
+        ),
+        pytest.param(
+            {
+                "versions": [
+                    {
+                        "filename": "pip-99-py3-none-any.whl",
+                        "found_date": dump_datetime(_UP_NOW),
+                        "release_date": None,
+                        "source": [],
+                    }
+                ]
+            },
+            id="non-string-source",
+        ),
     ]
 )
 def malformed_app_data(request: pytest.FixtureRequest, tmp_path: Path, for_py_version: str) -> AppDataDiskFolder:
