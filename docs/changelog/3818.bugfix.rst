@@ -1,1 +1,0 @@
-Fall back to the bundled seed wheel when a cached wheel update has a null discovery date or a non-string source.

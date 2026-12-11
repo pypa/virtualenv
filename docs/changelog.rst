@@ -6,6 +6,29 @@
 
 .. towncrier release notes start
 
+.. _release-21-17-4:
+
+**********************
+ 21.17.4 (2026-12-11)
+**********************
+
+.. _release-21-17-4-fixed:
+
+Fixed
+-----
+
+- Fall back to the bundled seed wheel when a cached wheel update has a null discovery date or a non-string source
+  (:pr:`3818`) by :user:`arod19`, Gemini and :user:`gaborbernat`.
+- A path set for ``--python`` or ``--try-first-with`` through a ``VIRTUALENV_*`` variable or ``virtualenv.ini`` is no
+  longer cut at the path separator (``:`` on POSIX, ``;`` on Windows) or at a line boundary other than a newline, such
+  as U+2028. Two values joined by the path separator now read as one value; put each on its own line or separate them
+  with commas. The same holds for list options that plugins add with ``ExtendAction``; a plugin option that should split
+  at the path separator, the way ``PATH`` does, registers with ``PathListAction`` instead. Of the built-in options, only
+  ``--extra-search-dir`` splits at the path separator. A path with a comma still needs one value per line, see the
+  environment variable section of the usage guide (:pr:`3816`) by :user:`gaborbernat`.
+- The ``pip`` seeder no longer runs the ``.pth`` files and ``sitecustomize`` module already in a destination reused
+  without ``--clear``; pip now installs the seed packages with ``site`` turned off (:pr:`3817`) by :user:`gaborbernat`.
+
 .. _release-21-17-3:
 
 **********************
