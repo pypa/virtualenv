@@ -297,6 +297,16 @@ Set options using environment variables with the ``VIRTUALENV_`` prefix and uppe
 For multi-value options, separate values with commas or newlines. The commas inside one version specifier, such as
 ``>=3.10,<3.11``, keep it on one line. To pass two specifiers as separate values, put each on its own line.
 
+A value with a line break is split only at line breaks, so a path that contains a comma needs one value per line. For a
+single such path, start the value with a newline:
+
+.. code-block:: console
+
+    $ export VIRTUALENV_PYTHON=$'\n/opt/build,x/bin/python'
+
+Only ``VIRTUALENV_EXTRA_SEARCH_DIR`` also splits each value at the path separator, ``:`` on POSIX and ``;`` on Windows,
+the way ``PATH`` does.
+
 Override app-data location
 ==========================
 
