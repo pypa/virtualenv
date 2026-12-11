@@ -32,8 +32,8 @@ if ($?PYTHONHOME) then
 endif
 
 if ($?PKG_CONFIG_PATH) then
-    set _OLD_PKG_CONFIG_PATH="$PKG_CONFIG_PATH"
-    setenv PKG_CONFIG_PATH "$_virtualenv_dir:q/lib/pkgconfig:${PKG_CONFIG_PATH}"
+    set _OLD_PKG_CONFIG_PATH="$PKG_CONFIG_PATH:q"
+    setenv PKG_CONFIG_PATH "$_virtualenv_dir:q/lib/pkgconfig:$PKG_CONFIG_PATH:q"
 else
     set _OLD_PKG_CONFIG_PATH=""
     setenv PKG_CONFIG_PATH "$_virtualenv_dir:q/lib/pkgconfig"
@@ -41,7 +41,7 @@ endif
 
 if (__TCL_LIBRARY__ != "") then
     if ($?TCL_LIBRARY) then
-        set _OLD_VIRTUAL_TCL_LIBRARY="$TCL_LIBRARY"
+        set _OLD_VIRTUAL_TCL_LIBRARY="$TCL_LIBRARY:q"
     else
         set _OLD_VIRTUAL_TCL_LIBRARY=""
     endif
@@ -50,7 +50,7 @@ endif
 
 if (__TK_LIBRARY__ != "") then
     if ($?TK_LIBRARY) then
-        set _OLD_VIRTUAL_TK_LIBRARY="$TK_LIBRARY"
+        set _OLD_VIRTUAL_TK_LIBRARY="$TK_LIBRARY:q"
     else
         set _OLD_VIRTUAL_TK_LIBRARY=""
     endif
@@ -64,7 +64,7 @@ else
 endif
 
 if ( $?VIRTUAL_ENV_DISABLE_PROMPT ) then
-    if ( $VIRTUAL_ENV_DISABLE_PROMPT == "" ) then
+    if ( "$VIRTUAL_ENV_DISABLE_PROMPT:q" == "" ) then
         set do_prompt = "1"
     else
         set do_prompt = "0"
