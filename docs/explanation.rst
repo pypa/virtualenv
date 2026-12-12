@@ -612,8 +612,8 @@ virtualenv provides activation scripts for multiple shells:
 
 .. note::
 
-    On Windows, PowerShell's execution policy can block ``activate.ps1``. You can still
-    :ref:`use the environment without activation <use-without-activation>`.
+    On Windows, PowerShell's execution policy can block ``activate.ps1``. You can still :ref:`use the environment
+    without activation <use-without-activation>`.
 
 Remember: activation is optional. The following commands are equivalent:
 
