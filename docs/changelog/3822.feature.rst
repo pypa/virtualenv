@@ -1,0 +1,1 @@
+Accept surrounding whitespace in environment variables for boolean command-line options such as ``VIRTUALENV_NO_SEED``.

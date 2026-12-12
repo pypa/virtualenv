@@ -40,12 +40,17 @@ def test_value_bad(monkeypatch, caplog) -> None:
 
 
 @pytest.mark.usefixtures("_empty_conf")
-def test_boolean_environment_option_accepts_surrounding_whitespace(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("VIRTUALENV_NO_SEED", "  TRUE  ")
+@pytest.mark.parametrize(
+    ("value", "enabled"),
+    [pytest.param("  TRUE  ", False, id="spaces"), pytest.param("\toFf\n", True, id="tab-newline")],
+)
+def test_boolean_option_with_whitespace(monkeypatch: pytest.MonkeyPatch, value: str, enabled: bool) -> None:
+    monkeypatch.setenv("VIRTUALENV_NO_SEED", value)
+    options = VirtualEnvOptions()
 
-    session = session_via_cli(["venv"])
+    session = session_via_cli(["venv"], options=options)
 
-    assert not session.seeder.enabled
+    assert (session.seeder.enabled, options.get_source("no_seed")) == (enabled, "env var")
 
 
 def test_python_multi_value_prefer_newline_via_env_var(monkeypatch) -> None:

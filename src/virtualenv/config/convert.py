@@ -64,7 +64,7 @@ class BoolType(TypeData):
     }
 
     def convert(self, value: str) -> bool:
-        """Convert the text to a boolean, ignoring case and surrounding whitespace.
+        """Convert the text to a boolean, ignoring case.
 
         :param value: the text to convert
 
@@ -73,10 +73,10 @@ class BoolType(TypeData):
         :raises ValueError: when the text is not a recognized boolean spelling
 
         """
-        if (result := self.BOOLEAN_STATES.get(value.strip().lower())) is None:
+        if value.lower() not in self.BOOLEAN_STATES:
             msg = f"Not a boolean: {value}"
             raise ValueError(msg)
-        return result
+        return self.BOOLEAN_STATES[value.lower()]
 
 
 class NoneType(TypeData):  # simplint: ignore[unexported-public-name]  # existing name
@@ -159,7 +159,17 @@ def convert(value: str, as_type: TypeData, source: str) -> Any:  # ruff:ignore[a
         raise
 
 
-_CONVERT: Final[MappingProxyType[type, type]] = MappingProxyType({bool: BoolType, type(None): NoneType, list: ListType})
+# Only CLI options allow padding. The opt-in to unverified HTTPS requires an exact boolean spelling.
+class _BoolOptionType(BoolType):
+    def convert(self, value: str) -> bool:
+        return super().convert(value.strip())
+
+
+_CONVERT: Final[MappingProxyType[type, type]] = MappingProxyType({
+    bool: _BoolOptionType,
+    type(None): NoneType,
+    list: ListType,
+})
 
 
 def get_type(action: Action, *, path_list: bool = False) -> TypeData:

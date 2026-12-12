@@ -1318,6 +1318,7 @@ def test_pypi_metadata_request_deadline(stall: str, mocker: MockerFixture, caplo
         pytest.param("OFF", id="uppercase-off"),
         pytest.param("", id="empty"),
         pytest.param("invalid", id="invalid"),
+        pytest.param("  TRUE  ", id="padded-true"),
     ],
 )
 def test_false_update_option_keeps_certificate_verification(
