@@ -64,18 +64,19 @@ def test_creator_plugin_handles_python_39_target(tmp_path: Path, mocker: MockerF
     assert type(session.creator) is PluginCreator
 
 
-def test_creator_without_describer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.skipif(not PythonInfo.current_system().has_venv, reason="stdlib venv is unavailable")
+def test_creator_without_describer(tmp_path: Path, mocker: MockerFixture) -> None:
     interpreter = copy(PythonInfo.current_system())
     interpreter.implementation = "CustomPython"
-    interpreter.has_venv = True
-    monkeypatch.setattr("virtualenv.discovery.builtin.get_interpreter", lambda *_args, **_kwargs: interpreter)
+    mocker.patch("virtualenv.discovery.builtin.get_interpreter", autospec=True, return_value=interpreter)
 
     options = VirtualEnvOptions()
-    session = session_via_cli(["--no-seed", "--creator", "venv", str(tmp_path / "env")], options=options)
+    session = cli_run(["--no-seed", "--creator", "venv", str(tmp_path / "env")], options=options)
 
     assert isinstance(session.creator, Venv)
     assert options.describe is None
     assert session.creator.describe is None
+    assert session.creator.exe.is_file()
 
 
 @pytest.mark.parametrize(

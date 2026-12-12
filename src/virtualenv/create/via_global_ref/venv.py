@@ -28,6 +28,7 @@ from uuid import uuid4
 
 from python_discovery import PythonInfo
 
+from virtualenv.create.describe import Describe
 from virtualenv.util.error import ProcessCallFailedError
 from virtualenv.util.path import ensure_within, remove_file
 from virtualenv.util.subprocess import run_cmd
@@ -63,6 +64,9 @@ class Venv(ViaGlobalRefApi):
 
     def __init__(self, options: VirtualEnvOptions, interpreter: PythonInfo) -> None:
         self.describe = options.describe
+        self._layout = (
+            options.describe if options.describe is not None else _VenvLayout(Path(options.dest), interpreter)
+        )
         super().__init__(options, interpreter)
         current = PythonInfo.current()
         self.can_be_inline = interpreter is current and interpreter.executable == interpreter.system_executable
@@ -71,8 +75,8 @@ class Venv(ViaGlobalRefApi):
     def __getattribute__(
         self, item: str
     ) -> object:  # simplint: ignore[imprecise-annotation]  # proxied attributes differ in type
-        if (describe := object.__getattribute__(self, "describe")) is not None and hasattr(describe, item):
-            element = getattr(describe, item)
+        if hasattr(layout := object.__getattribute__(self, "_layout"), item):
+            element = getattr(layout, item)
             if not callable(element) or item == "script":
                 return element
         return object.__getattribute__(self, item)
@@ -285,6 +289,12 @@ class Venv(ViaGlobalRefApi):
                     os.fspath(self.bin_dir),
                     ", ".join(map(repr, remaining)),
                 )
+
+
+class _VenvLayout(Describe):
+    @classmethod
+    def exe_stem(cls) -> str:
+        return "python"
 
 
 __all__ = [

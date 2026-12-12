@@ -157,7 +157,7 @@ class CreatorSelector(ComponentBuilder):
             options.describe = (
                 None
                 if self.describe is None
-                # VirtualenvBuiltin subclasses take (options, interpreter), whereas Describe.__init__ takes (dest, interpreter)
+                # Builtin creators take options where Describe expects a destination.
                 else self.describe(options, self.interpreter)  # ty: ignore[invalid-argument-type]
             )
         # the builder chain returns object from super().create in ty's view
