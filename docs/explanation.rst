@@ -310,7 +310,8 @@ Creators are responsible for constructing the virtual environment structure. vir
 **venv creator**
     This creator delegates environment construction to the standard library's ``venv`` module, following `PEP 405
     <https://www.python.org/dev/peps/pep-0405/>`_. The venv module runs in a subprocess unless virtualenv is installed
-    in the system Python.
+    in the system Python. If no builtin creator recognizes the Python implementation, virtualenv uses the target
+    interpreter's installation paths to locate scripts and libraries.
 
     On POSIX, an empty file in ``bin`` measures the permissions a new executable receives under the directory's default
     ACL or the process umask. While copying, virtualenv temporarily removes directory access for groups or other users
