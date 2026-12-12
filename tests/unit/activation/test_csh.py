@@ -14,7 +14,7 @@ from prompt_matrix import SHELLS, drawn_prompt, generate_script, run_prompt
 
 from virtualenv.activation import CShellActivator
 from virtualenv.info import IS_GRAALPY, IS_PYPY, IS_WIN
-from virtualenv.run import cli_run
+from virtualenv.run import cli_run, session_via_cli
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -114,17 +114,10 @@ def test_cshell_tkinter_generation(tmp_path, tcl_lib, tk_lib, activate_lines) ->
 
     # the restore side carries no per-venv placeholders, so it is identical regardless of `present`
     assert "if ($?_OLD_PKG_CONFIG_PATH) then" in deactivate
-    assert 'setenv PKG_CONFIG_PATH "$_OLD_PKG_CONFIG_PATH:q"' in deactivate
     assert "unset _OLD_PKG_CONFIG_PATH" in deactivate
     assert "if ($?_OLD_VIRTUAL_TCL_LIBRARY) then" in deactivate
     assert "if ($?_OLD_VIRTUAL_TK_LIBRARY) then" in deactivate
-
-    # PKG_CONFIG_PATH is always saved on activation
-    assert 'set _OLD_PKG_CONFIG_PATH="$PKG_CONFIG_PATH:q"' in activate
-    assert 'setenv PKG_CONFIG_PATH "$_virtualenv_dir:q/lib/pkgconfig:$PKG_CONFIG_PATH:q"' in activate
     assert 'setenv PKG_CONFIG_PATH "$_virtualenv_dir:q/lib/pkgconfig"' in activate
-    assert 'set _OLD_VIRTUAL_TCL_LIBRARY="$TCL_LIBRARY:q"' in activate
-    assert 'set _OLD_VIRTUAL_TK_LIBRARY="$TK_LIBRARY:q"' in activate
 
     assert [line for line in activate_lines if line not in activate] == []
 
@@ -798,14 +791,18 @@ def test_cshell_unset_histchars_ignores_stale_save(csh_venv: _CshVenv) -> None:
     assert (result.returncode, result.stdout, result.stderr) == (0, f"{dest}\n0\n", "")
 
 
-@pytest.mark.skipif(IS_WIN, reason="csh is not supported on Windows")
-@pytest.mark.parametrize(
-    "shell",
-    [
-        pytest.param(shell, id=shell, marks=pytest.mark.skipif(which(shell) is None, reason=f"{shell} is unavailable"))
-        for shell in ("tcsh", "csh")
-    ],
+@pytest.fixture(
+    params=[
+        pytest.param(
+            shell, id=shell, marks=pytest.mark.skipif(IS_WIN or which(shell) is None, reason=f"{shell} is unavailable")
+        )
+        for shell in ("tcsh", which("bsd-csh") or "csh")
+    ]
 )
+def cshell(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
 @pytest.mark.parametrize(
     ("disable_prompt", "expect_prompt"),
     [
@@ -818,13 +815,13 @@ def test_cshell_unset_histchars_ignores_stale_save(csh_venv: _CshVenv) -> None:
     ],
 )
 def test_cshell_disable_prompt_special_values(
-    csh_plain_activate: Path, shell: str, disable_prompt: str, expect_prompt: str
+    csh_plain_activate: Path, cshell: str, disable_prompt: str, expect_prompt: str
 ) -> None:
     result = run(
-        [shell, "-f"],
+        [cshell, "-f"],
         input=(
             'set prompt = "> "\n'
-            f"source {csh_plain_activate}\n"
+            f"source {CShellActivator.quote(str(csh_plain_activate))}\n"
             'printf "%s\\n" "$prompt:q"\n'
             "deactivate\n"
             'printf "%s\\n" "$prompt:q"\n'
@@ -840,26 +837,20 @@ def test_cshell_disable_prompt_special_values(
     assert (result.returncode, result.stdout, result.stderr) == (0, f"{expect_prompt}\n> \n", "")
 
 
-@pytest.mark.skipif(IS_WIN, reason="csh is not supported on Windows")
-@pytest.mark.parametrize(
-    "shell",
-    [
-        pytest.param(shell, id=shell, marks=pytest.mark.skipif(which(shell) is None, reason=f"{shell} is unavailable"))
-        for shell in ("tcsh", "csh")
-    ],
-)
-def test_cshell_preserves_multiline_pkg_config_path(csh_plain_activate: Path, shell: str) -> None:
-    venv_dir = csh_plain_activate.parent.parent
-    pkg_config = f"{venv_dir}/first line\n{venv_dir}/second line"
+def test_cshell_preserves_multiline_paths(tmp_path: Path, cshell: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    dest = tmp_path / "venv"
+    session = session_via_cli([str(dest), "--no-seed", "--activators", "cshell"])
+    monkeypatch.setattr(session.creator.interpreter, "tcl_lib", "/new/tcl")
+    monkeypatch.setattr(session.creator.interpreter, "tk_lib", "/new/tk")
+    session.run()
+
+    original = {"PKG_CONFIG_PATH": "first line\nsecond", "TCL_LIBRARY": "old\ntcl", "TK_LIBRARY": "old\ntk"}
+    script = CShellActivator.quote(str(session.creator.bin_dir / "activate.csh"))
+    show = "printenv PKG_CONFIG_PATH\nprintenv TCL_LIBRARY\nprintenv TK_LIBRARY"
     result = run(
-        [shell, "-f"],
-        input=(
-            f"source {csh_plain_activate}\n"
-            'printf "%s\\0" "$PKG_CONFIG_PATH:q"\n'
-            "deactivate\n"
-            'printf "%s\\0" "$PKG_CONFIG_PATH:q"\n'
-        ),
-        env={**os.environ, "PKG_CONFIG_PATH": pkg_config},
+        [cshell, "-f"],
+        input=f"source {script}\n{show}\ndeactivate\n{show}\n",
+        env={**os.environ, **original},
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -867,5 +858,5 @@ def test_cshell_preserves_multiline_pkg_config_path(csh_plain_activate: Path, sh
         check=False,
     )
 
-    expected = f"{venv_dir}/lib/pkgconfig:{pkg_config}\0{pkg_config}\0"
+    expected = f"{dest}/lib/pkgconfig:first line\nsecond\n/new/tcl\n/new/tk\nfirst line\nsecond\nold\ntcl\nold\ntk\n"
     assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
