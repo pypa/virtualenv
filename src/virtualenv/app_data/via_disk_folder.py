@@ -28,6 +28,7 @@ r"""A rough layout of the current storage goes as:
 from __future__ import annotations
 
 __lazy_modules__ = [
+    "collections.abc",
     "hashlib",
     "json",
     "pathlib",
@@ -44,6 +45,7 @@ import json
 import logging
 import os
 from abc import ABC
+from collections.abc import Callable
 from contextlib import contextmanager, suppress
 from hashlib import sha256
 from pathlib import Path
@@ -62,7 +64,7 @@ from .base import AppData, ContentStore
 from .cache_migration import make_private_dirs
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Generator
 
 LOGGER: Final[logging.Logger] = logging.getLogger(__name__)  # simplint: ignore[module-variable-prefix]  # existing name
 _T = TypeVar("_T")
@@ -137,18 +139,21 @@ class AppDataDiskFolder(AppData):
             yield path_lock.path
 
     @contextmanager
-    def extract(self, path: Path, to_folder: Path | None) -> Generator[Path]:
+    def extract(self, path: Path, to_folder: Path | Callable[[], Path] | None) -> Generator[Path]:
         """Extract the file into its folder, reusing an earlier extraction.
 
         :param path: the file to extract
-        :param to_folder: a callable returning the folder to extract into, ``None`` for the default ``unzip`` folder
+        :param to_folder: the folder to extract into (or a callable returning it), ``None`` for the default ``unzip``
+            folder
 
         :yields: the path of the extracted file
 
         """
-        # callers pass a callable for to_folder, despite the Path | None annotation; use the app data's own lock type,
-        # so a read-only app data does not create lock files in the folder
-        root = type(self.lock)(to_folder()) if to_folder is not None else self.lock / "unzip" / __version__  # ty: ignore[not-callable]
+        if to_folder is None:
+            root = self.lock / "unzip" / __version__
+        else:
+            # Read-only app data must use its own lock type to avoid creating lock files.
+            root = type(self.lock)(to_folder() if isinstance(to_folder, Callable) else to_folder)
         with root.lock_for_key(path.name):
             dest = root.path / path.name
             if not dest.exists():

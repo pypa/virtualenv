@@ -102,7 +102,7 @@ SHELLS: Final[dict[str, Shell]] = {
             "emulate-sh": "emulate sh",
             "child-bash": "export PS1; bash --noprofile --norc -i <<<exit 2>/dev/null",
         },
-        PROMPT_PAYLOADS,
+        PROMPT_PAYLOADS | {"zsh-equals": "=zsh", "zsh-colon-equals": "a:=zsh"},
     ),
     "fish": Shell(
         "fish",

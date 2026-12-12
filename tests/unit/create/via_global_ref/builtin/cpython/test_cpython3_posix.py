@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from copy import copy
 from typing import TYPE_CHECKING
 
 import pytest
+from python_discovery import PythonInfo
 
 from virtualenv.create.via_global_ref.builtin.cpython.cpython3 import CPython3Posix
+from virtualenv.create.via_global_ref.builtin.cpython.mac_os import CPython3macOsFramework
 from virtualenv.create.via_global_ref.builtin.ref import PathRefToDest, RefWhen
 from virtualenv.info import fs_supports_symlink
 
@@ -109,3 +112,26 @@ def test_shared_lib_with_linked_prefix(tmp_path: Path, make_interpreter: MakeInt
     (prefix := tmp_path / "python").symlink_to(lib_dir.parent, target_is_directory=True)
     sources = _sources(make_interpreter, lib_dir, prefix)
     assert [ref.src for ref in _shared_lib_copy_refs(sources)] == [(lib_dir / "libpython3.14.so").resolve()]
+
+
+def test_framework_sources_use_system_prefix_from_venv(tmp_path: Path) -> None:
+    framework = tmp_path / "Python3.framework" / "Versions" / "Current"
+    executable = framework / "Resources" / "Python.app" / "Contents" / "MacOS" / "Python"
+    executable.parent.mkdir(parents=True)
+    executable.touch()
+    (framework / "Python3").touch()
+
+    interpreter = copy(PythonInfo.current())
+    interpreter.os = "posix"
+    interpreter.platform = "darwin"
+    interpreter.implementation = "CPython"
+    interpreter.prefix = str(tmp_path / "venv")
+    interpreter.real_prefix = None
+    interpreter.base_prefix = str(framework)
+    interpreter.system_executable = str(framework / "bin" / "python3")
+    interpreter.sysconfig_vars = {**interpreter.sysconfig_vars, "PYTHONFRAMEWORK": "Python3"}
+
+    meta = CPython3macOsFramework.can_create(interpreter)
+    assert meta is not None
+    assert meta.error is None
+    assert {source.src for source in meta.sources} == {executable, framework / "Python3"}

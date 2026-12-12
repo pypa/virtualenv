@@ -62,19 +62,27 @@ class BashActivator(ViaTemplateActivator):  # fmt: skip
 
         """
         if string.isascii():
-            return shlex.quote(string)
+            return _quote_ascii(string)
 
         # Keep source ASCII so a legacy multibyte decoder cannot absorb a quote delimiter.
         parts: list[str] = []
         for is_ascii, group in groupby(string, key=str.isascii):
             chunk = "".join(group)
             if is_ascii:
-                parts.append(shlex.quote(chunk))
+                parts.append(_quote_ascii(chunk))
             else:
                 octal = "".join(f"\\0{byte:03o}" for byte in chunk.encode())
                 # zsh needs its builtin when no external printf exists.
                 parts.append(f"\"$(unset -f printf 2>/dev/null || :; \\printf '%b' '{octal}')\"")
         return "".join(parts)
+
+
+def _quote_ascii(string: str) -> str:
+    quoted = shlex.quote(string)
+    # zsh can expand an unquoted equals sign into a command path.
+    if "=" in string and quoted == string:
+        return f"'{string}'"
+    return quoted
 
 
 __all__ = [

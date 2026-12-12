@@ -6,6 +6,7 @@ from contextlib import suppress
 from pathlib import Path
 from stat import S_IMODE
 from typing import TYPE_CHECKING, Final
+from zipfile import ZipFile
 
 import pytest
 
@@ -13,6 +14,7 @@ from virtualenv.app_data import AppDataDiskFolder
 from virtualenv.info import IS_WIN
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from typing import TextIO
 
     from pytest_mock import MockerFixture, MockType
@@ -150,3 +152,22 @@ def test_json_store_write_at_path_limit(tmp_path: Path) -> None:
     store.write(_NEW)
 
     assert (len(str(store.file)), store.read(), _files(store)) == (255, _NEW, ["pip.json"])
+
+
+@pytest.mark.parametrize(
+    "destination",
+    [pytest.param(lambda path: path, id="path"), pytest.param(lambda path: lambda: path, id="factory")],
+)
+def test_extract_to_folder(
+    tmp_path: Path, mocker: MockerFixture, destination: Callable[[Path], Path | Callable[[], Path]]
+) -> None:
+    archive: Final[Path] = tmp_path / "virtualenv.pyz"
+    with ZipFile(archive, "w") as bundle:
+        bundle.writestr("pkg/sample.py", b"payload")
+    mocker.patch("virtualenv.util.zipapp.ROOT", str(archive))
+    mocker.patch("virtualenv.app_data.base.IS_ZIPAPP", True)
+    target: Final[Path] = tmp_path / "out"
+    with AppDataDiskFolder(str(tmp_path / "cache")).ensure_extracted(
+        archive / "pkg/sample.py", destination(target)
+    ) as path:
+        assert (path, path.read_bytes()) == (target / "sample.py", b"payload")

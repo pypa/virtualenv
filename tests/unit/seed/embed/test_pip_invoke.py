@@ -476,6 +476,39 @@ def test_pip_invoke_uses_selected_wheel(
     assert os.path.normcase(str(session.creator.purelib)) in os.path.normcase(result.stdout)
 
 
+@pytest.mark.parametrize(
+    ("name", "extra"),
+    [
+        pytest.param("planted.pth", [], id="pth"),
+        pytest.param("sitecustomize.py", [], id="sitecustomize"),
+        # site imports usercustomize only with the user site, which needs the system site packages in an environment
+        pytest.param("usercustomize.py", ["--system-site-packages"], id="usercustomize"),
+    ],
+)
+def test_pip_invoke_skips_startup_files_of_reused_destination(
+    tmp_path: Path, current_fastest: str, name: str, extra: list[str]
+) -> None:
+    cmd: Final[list[str]] = [
+        *extra,
+        str(tmp_path / "env"),
+        "--creator",
+        current_fastest,
+        "--seeder",
+        "pip",
+        "--pip",
+        "embed",
+        "--no-setuptools",
+        "--no-periodic-update",
+    ]
+    purelib: Final[Path] = cli_run([*cmd, "--without-pip"]).creator.purelib
+    marker: Final[Path] = tmp_path / "marker"
+    (purelib / name).write_text(f"import pathlib; pathlib.Path({str(marker)!r}).touch()\n", encoding="utf-8")
+
+    cli_run(cmd)
+
+    assert (bool(list(purelib.glob("pip-*.dist-info"))), marker.exists()) == (True, False)
+
+
 @pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="requires POSIX directory write restrictions")
 def test_pip_seed_fails_when_only_user_site_is_writable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     user_base = tmp_path / "user"

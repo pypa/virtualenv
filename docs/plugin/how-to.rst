@@ -207,6 +207,45 @@ Register the entry point:
     fish = virtualenv.activation.fish:FishActivator
     custom = your_package.activation:CustomShellActivator
 
+*******************************
+ Add a list option to a plugin
+*******************************
+
+A plugin option that takes several values registers with ``ExtendAction``, so every use of the flag adds to the list. A
+value set through a ``VIRTUALENV_*`` variable or ``virtualenv.ini`` splits at newlines, or at commas when it is a single
+line. When the values are directories that users join the way ``PATH`` does, register with ``PathListAction`` instead:
+it also splits each value at the path separator, ``:`` on POSIX and ``;`` on Windows. Keep ``ExtendAction`` for
+interpreter paths and file names, since a path separator can be part of a valid name.
+
+.. code-block:: python
+
+    from __future__ import annotations
+
+    from argparse import ArgumentParser
+    from pathlib import Path
+
+    from virtualenv.app_data.base import AppData
+    from virtualenv.config.cli.parser import PathListAction
+    from virtualenv.discovery.py_info import PythonInfo
+    from virtualenv.seed.seeder import Seeder
+
+
+    class CustomSeeder(Seeder):
+        @classmethod
+        def add_parser_arguments(
+            cls, parser: ArgumentParser, interpreter: PythonInfo, app_data: AppData
+        ) -> None:
+            parser.add_argument(
+                "--custom-wheel-dir",
+                type=Path,
+                nargs="+",
+                action=PathListAction,
+                default=[],
+                help="directories with extra wheels",
+            )
+
+With that, ``VIRTUALENV_CUSTOM_WHEEL_DIR=/opt/wheels:/srv/wheels`` gives two directories.
+
 *********************************
  Package and distribute a plugin
 *********************************

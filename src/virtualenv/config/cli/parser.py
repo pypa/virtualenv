@@ -123,7 +123,7 @@ class VirtualEnvConfigParser(ArgumentParser):
 
     def _fix_default(self, action: Action) -> None:
         if hasattr(action, "default") and hasattr(action, "dest") and action.default != SUPPRESS:
-            as_type = get_type(action)
+            as_type = get_type(action, path_list=isinstance(action, PathListAction))
             names = OrderedDict((i.lstrip("-").replace("-", "_"), None) for i in action.option_strings)
             outcome = self._configured_outcome(names, as_type)
             if tri_state := action.default is None and isinstance(action.const, bool):
@@ -263,6 +263,10 @@ class VirtualEnvOptions(Namespace):
         return self._sources.get(key)
 
 
+class PathListAction(ExtendAction):
+    """Accumulate CLI groups like :class:`ExtendAction`; a configured value also splits at :data:`os.pathsep`."""
+
+
 def _as_passed_flag(const: bool, outcome: tuple[bool, str] | None) -> tuple[bool, str] | None:
     # an env var or ini value for a --x/--no-x pair means "as if the flag was passed": true stores the flag's value,
     # while false on the negative flag leaves the choice unset rather than flipping it on
@@ -275,6 +279,7 @@ def _as_passed_flag(const: bool, outcome: tuple[bool, str] | None) -> tuple[bool
 __all__ = [
     "ExtendAction",
     "HelpFormatter",
+    "PathListAction",
     "VersionAction",
     "VirtualEnvConfigParser",
     "VirtualEnvOptions",

@@ -108,11 +108,7 @@ class ListType(TypeData):
         :returns: the converted items
 
         """  # simplint: ignore[function-docstring]  # existing docs
-        values = self.split_values(value)
-        result = []
-        for a_value in values:
-            result.extend(item for item in a_value.split(os.pathsep) if item)
-        return [self.as_type(i) for i in result]
+        return [self.as_type(i) for i in self.split_values(value)]
 
     def split_values(self, value: str | bytes | list[str]) -> list[str]:
         """Split a raw value into its items: by line when it has several lines, otherwise by comma.
@@ -125,8 +121,8 @@ class ListType(TypeData):
         if isinstance(value, bytes):
             value = value.decode()
         if isinstance(value, str):
-            # `splitlines` rather than a manual newline check, so its full line-boundary logic applies.
-            values = value.splitlines()
+            # only universal newlines end a line: str.splitlines also cuts at characters a path may hold, such as U+2028
+            values = value.replace("\r\n", "\n").replace("\r", "\n").removesuffix("\n").split("\n")
             if len(values) <= 1:
                 return self._join_specifiers([stripped for x in value.split(",") if (stripped := x.strip())])
             return [stripped for x in values if (stripped := x.strip())]
@@ -166,17 +162,25 @@ def convert(value: str, as_type: TypeData, source: str) -> Any:  # ruff:ignore[a
 _CONVERT: Final[MappingProxyType[type, type]] = MappingProxyType({bool: BoolType, type(None): NoneType, list: ListType})
 
 
-def get_type(action: Action) -> TypeData:
+def get_type(action: Action, *, path_list: bool = False) -> TypeData:
     """Return the converter for the type of an argparse action.
 
     :param action: the argparse action to convert values for
+    :param path_list: the list option also takes items joined by :data:`os.pathsep`
 
     :returns: the converter matching the default value of the action
 
     """
     # a flag that stores a bool over an unset default is tri-state, so its env var and ini values read as bools
     default_type = bool if action.default is None and isinstance(action.const, bool) else type(action.default)
-    return _CONVERT.get(default_type, TypeData)(default_type, default_type if action.type is None else action.type)
+    converter = _PathListType if path_list else _CONVERT.get(default_type, TypeData)
+    return converter(default_type, default_type if action.type is None else action.type)
+
+
+# a list option whose items may also be joined by os.pathsep, as in PATH
+class _PathListType(ListType):
+    def split_values(self, value: str | bytes | list[str]) -> list[str]:
+        return [item for a_value in super().split_values(value) for item in a_value.split(os.pathsep) if item]
 
 
 __all__ = [

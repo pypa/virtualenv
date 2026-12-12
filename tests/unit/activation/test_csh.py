@@ -14,7 +14,7 @@ from prompt_matrix import SHELLS, drawn_prompt, generate_script, run_prompt
 
 from virtualenv.activation import CShellActivator
 from virtualenv.info import IS_GRAALPY, IS_PYPY, IS_WIN
-from virtualenv.run import cli_run
+from virtualenv.run import cli_run, session_via_cli
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -114,14 +114,9 @@ def test_cshell_tkinter_generation(tmp_path, tcl_lib, tk_lib, activate_lines) ->
 
     # the restore side carries no per-venv placeholders, so it is identical regardless of `present`
     assert "if ($?_OLD_PKG_CONFIG_PATH) then" in deactivate
-    assert 'setenv PKG_CONFIG_PATH "$_OLD_PKG_CONFIG_PATH:q"' in deactivate
     assert "unset _OLD_PKG_CONFIG_PATH" in deactivate
     assert "if ($?_OLD_VIRTUAL_TCL_LIBRARY) then" in deactivate
     assert "if ($?_OLD_VIRTUAL_TK_LIBRARY) then" in deactivate
-
-    # PKG_CONFIG_PATH is always saved on activation
-    assert 'set _OLD_PKG_CONFIG_PATH="$PKG_CONFIG_PATH"' in activate
-    assert 'setenv PKG_CONFIG_PATH "$_virtualenv_dir:q/lib/pkgconfig:${PKG_CONFIG_PATH}"' in activate
     assert 'setenv PKG_CONFIG_PATH "$_virtualenv_dir:q/lib/pkgconfig"' in activate
 
     assert [line for line in activate_lines if line not in activate] == []
@@ -794,3 +789,74 @@ def test_cshell_unset_histchars_ignores_stale_save(csh_venv: _CshVenv) -> None:
     )
 
     assert (result.returncode, result.stdout, result.stderr) == (0, f"{dest}\n0\n", "")
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(
+            shell, id=shell, marks=pytest.mark.skipif(IS_WIN or which(shell) is None, reason=f"{shell} is unavailable")
+        )
+        for shell in ("tcsh", which("bsd-csh") or "csh")
+    ]
+)
+def cshell(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.mark.parametrize(
+    ("disable_prompt", "expect_prompt"),
+    [
+        pytest.param("", "(venv) > ", id="empty"),
+        pytest.param(" ", "> ", id="space"),
+        pytest.param("foo bar", "> ", id="words"),
+        pytest.param("-r", "> ", id="operator"),
+        pytest.param("==", "> ", id="comparison"),
+        pytest.param("a\nb", "> ", id="newline"),
+    ],
+)
+def test_cshell_disable_prompt_special_values(
+    csh_plain_activate: Path, cshell: str, disable_prompt: str, expect_prompt: str
+) -> None:
+    result = run(
+        [cshell, "-f"],
+        input=(
+            'set prompt = "> "\n'
+            f"source {CShellActivator.quote(str(csh_plain_activate))}\n"
+            'printf "%s\\n" "$prompt:q"\n'
+            "deactivate\n"
+            'printf "%s\\n" "$prompt:q"\n'
+        ),
+        env={**os.environ, "VIRTUAL_ENV_DISABLE_PROMPT": disable_prompt},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, f"{expect_prompt}\n> \n", "")
+
+
+def test_cshell_preserves_multiline_paths(tmp_path: Path, cshell: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    dest = tmp_path / "venv"
+    session = session_via_cli([str(dest), "--no-seed", "--activators", "cshell"])
+    monkeypatch.setattr(session.creator.interpreter, "tcl_lib", "/new/tcl")
+    monkeypatch.setattr(session.creator.interpreter, "tk_lib", "/new/tk")
+    session.run()
+
+    original = {"PKG_CONFIG_PATH": "first line\nsecond", "TCL_LIBRARY": "old\ntcl", "TK_LIBRARY": "old\ntk"}
+    script = CShellActivator.quote(str(session.creator.bin_dir / "activate.csh"))
+    show = "printenv PKG_CONFIG_PATH\nprintenv TCL_LIBRARY\nprintenv TK_LIBRARY"
+    result = run(
+        [cshell, "-f"],
+        input=f"source {script}\n{show}\ndeactivate\n{show}\n",
+        env={**os.environ, **original},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+
+    expected = f"{dest}/lib/pkgconfig:first line\nsecond\n/new/tcl\n/new/tk\nfirst line\nsecond\nold\ntcl\nold\ntk\n"
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")

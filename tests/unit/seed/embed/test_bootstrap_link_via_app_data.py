@@ -1943,18 +1943,18 @@ def test_symlink_seed_reports_compilation_failure(tmp_path: Path, mocker: Mocker
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX shell launchers")
 @pytest.mark.parametrize(
-    ("name", "via_shell"),
+    ("name", "shebang_prefix"),
     [
-        pytest.param("plain", False, id="plain"),
-        pytest.param("two words", True, id="space"),
-        pytest.param("env\tname", True, id="tab"),
-        pytest.param("env\vname", True, id="vertical-tab"),
-        pytest.param("env\fname", True, id="form-feed"),
-        pytest.param("rock'n'roll", True, id="apostrophe"),
-        pytest.param("back\\slash", True, id="backslash"),
+        pytest.param("plain", b"#!", id="plain"),
+        pytest.param("two words", b"#!/bin/sh\n", id="space"),
+        pytest.param("env\tname", b"#!/bin/sh\n", id="tab"),
+        pytest.param("env\vname", b"#!/bin/sh\n", id="vertical-tab"),
+        pytest.param("env\fname", b"#!/bin/sh\n", id="form-feed"),
+        pytest.param("rock'n'roll", b"#!/bin/sh\n", id="apostrophe"),
+        pytest.param("back\\slash", b"#!/bin/sh\n", id="backslash"),
     ],
 )
-def test_pip_launcher_record_matches_contents(tmp_path: Path, name: str, via_shell: bool) -> None:
+def test_pip_launcher_record_matches_contents(tmp_path: Path, name: str, shebang_prefix: bytes) -> None:
     session: Final[Session] = cli_run([
         str(tmp_path / name),
         "--seeder",
@@ -1967,7 +1967,7 @@ def test_pip_launcher_record_matches_contents(tmp_path: Path, name: str, via_she
     with record.open(encoding="utf-8", newline="") as stream:
         row: Final[list[str]] = next(row for row in csv.reader(stream) if row[0].endswith("/bin/pip"))
     content: Final[bytes] = (session.creator.script_dir / "pip").read_bytes()
-    assert content.startswith(b"#!/bin/sh\n") is via_shell
+    assert content.startswith(shebang_prefix)
     assert row[1:] == [
         f"sha256={urlsafe_b64encode(hashlib.sha256(content).digest()).rstrip(b'=').decode('ascii')}",
         str(len(content)),

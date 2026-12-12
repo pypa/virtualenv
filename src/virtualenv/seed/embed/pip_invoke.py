@@ -100,10 +100,13 @@ class PipInvoke(BaseEmbed):
 
         """
         self._wheels.clear()
+        # Without site the start-up files (.pth, sitecustomize) a reused destination holds do not run; before Python 3.14
+        # it is site that points the prefix at the environment, so the child sets it.
         cmd: Final[list[str]] = [
             str(exe),
+            "-S",
             "-c",
-            PIP_RUN,
+            f"import sys; sys.prefix = sys.exec_prefix = {str(exe.parent.parent)!r}; {PIP_RUN}",
             "-q",
             "install",
             "--only-binary",

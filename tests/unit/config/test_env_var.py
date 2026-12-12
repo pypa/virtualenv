@@ -46,13 +46,22 @@ def test_python_multi_value_prefer_newline_via_env_var(monkeypatch) -> None:
     assert options.python == ["python3", "python2,python27"]
 
 
-def test_python_multi_value_skips_empty_path_separator_via_env_var(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("dest", ["python", "try_first_with"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(f"feature{os.pathsep}x", id="path_separator"),
+        pytest.param("fix\u2028x", id="line_separator"),
+        pytest.param("fix\x85x", id="next_line"),
+    ],
+)
+def test_interpreter_path_kept_whole_via_env_var(monkeypatch: pytest.MonkeyPatch, dest: str, path: str) -> None:
     options = VirtualEnvOptions()
-    monkeypatch.setenv("VIRTUALENV_PYTHON", f"{os.pathsep}{sys.executable}{os.pathsep}{os.pathsep}missing")
+    monkeypatch.setenv(f"VIRTUALENV_{dest.upper()}", f"{sys.executable}\n{path}")
 
     session_via_cli(["venv"], options=options)
 
-    assert options.python == [sys.executable, "missing"]
+    assert getattr(options, dest) == [sys.executable, path]
 
 
 @pytest.mark.parametrize(
@@ -61,6 +70,13 @@ def test_python_multi_value_skips_empty_path_separator_via_env_var(monkeypatch: 
         pytest.param("a,b,c", ["a", "b", "c"], id="comma"),
         pytest.param("a\nb\nc", ["a", "b", "c"], id="newline"),
         pytest.param("a\nb,c", ["a", "b,c"], id="newline_wins_over_comma"),
+        pytest.param("\na,b", ["a,b"], id="leading_newline_keeps_comma"),
+        pytest.param("a,b\n", ["a", "b"], id="trailing_newline_keeps_comma_split"),
+        pytest.param("a\r\nb\rc", ["a", "b", "c"], id="crlf_and_cr"),
+        *(
+            pytest.param(f"a{boundary}b\nc", [f"a{boundary}b", "c"], id=f"keeps_U+{ord(boundary):04X}")
+            for boundary in "\v\f\x1c\x1d\x1e\x85\u2028\u2029"
+        ),
         pytest.param(" a , b ", ["a", "b"], id="strips_whitespace"),
         pytest.param("a\n\nb", ["a", "b"], id="drops_blank_lines"),
         pytest.param("a", ["a"], id="single"),

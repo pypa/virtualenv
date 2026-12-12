@@ -6,6 +6,81 @@
 
 .. towncrier release notes start
 
+.. _release-21-17-5:
+
+**********************
+ 21.17.5 (2026-12-12)
+**********************
+
+.. _release-21-17-5-fixed:
+
+Fixed
+-----
+
+- Fix environment creation with ``--creator venv`` when no builtin creator recognizes the Python implementation
+  (:pr:`3820`) by :user:`arod19`, Gemini and :user:`gaborbernat`.
+- In csh and tcsh, any nonempty ``VIRTUAL_ENV_DISABLE_PROMPT`` value now disables the prompt prefix, including spaces
+  and operators. Activation and deactivation preserve newlines in ``PKG_CONFIG_PATH``, ``TCL_LIBRARY`` and
+  ``TK_LIBRARY`` (:pr:`3821`) by :user:`arod19`, Gemini and :user:`gaborbernat`.
+
+.. _release-21-17-4:
+
+**********************
+ 21.17.4 (2026-12-11)
+**********************
+
+.. _release-21-17-4-fixed:
+
+Fixed
+-----
+
+- Fall back to the bundled seed wheel when a cached wheel update has a null discovery date or a non-string source
+  (:pr:`3818`) by :user:`arod19`, Gemini and :user:`gaborbernat`.
+- A path set for ``--python`` or ``--try-first-with`` through a ``VIRTUALENV_*`` variable or ``virtualenv.ini`` is no
+  longer cut at the path separator (``:`` on POSIX, ``;`` on Windows) or at a line boundary other than a newline, such
+  as U+2028. Two values joined by the path separator now read as one value; put each on its own line or separate them
+  with commas. The same holds for list options that plugins add with ``ExtendAction``; a plugin option that should split
+  at the path separator, the way ``PATH`` does, registers with ``PathListAction`` instead. Of the built-in options, only
+  ``--extra-search-dir`` splits at the path separator. A path with a comma still needs one value per line, see the
+  environment variable section of the usage guide (:pr:`3816`) by :user:`gaborbernat`.
+- The ``pip`` seeder no longer runs the ``.pth`` files and ``sitecustomize`` module already in a destination reused
+  without ``--clear``; pip now installs the seed packages with ``site`` turned off (:pr:`3817`) by :user:`gaborbernat`.
+
+.. _release-21-17-3:
+
+**********************
+ 21.17.3 (2026-12-10)
+**********************
+
+.. _release-21-17-3-fixed:
+
+Fixed
+-----
+
+- Fix creation with Apple's Python framework when a discovery plugin returns a virtual environment's interpreter
+  (:pr:`3811`) by :user:`arod19`, Gemini and :user:`gaborbernat`.
+- Preserve literal equals signs in activation prompts and environment paths under zsh's ``EQUALS`` and
+  ``MAGIC_EQUAL_SUBST`` options (:pr:`3813`) by :user:`TranHoaiPhu` and :user:`gaborbernat`.
+
+.. _release-21-17-2:
+
+**********************
+ 21.17.2 (2026-12-10)
+**********************
+
+.. _release-21-17-2-fixed:
+
+Fixed
+-----
+
+- Plugins can pass an extraction directory as a ``Path`` to ``AppData.ensure_extracted`` or ``AppData.extract`` when
+  running from the zipapp. Both methods also accept a function that returns the directory (:pr:`3810`) by
+  :user:`arod19`, Gemini and :user:`gaborbernat`.
+- Show the error of the ``venv`` creator, and of the other helper processes virtualenv runs, when their output is not
+  UTF-8. Python on Windows writes it in the locale code page, so a failed ``--creator venv`` run for a destination such
+  as ``envé`` printed a ``UnicodeDecodeError`` traceback and ``None`` in place of the error (:pr:`3809`) by
+  :user:`Xeltic69`.
+
 .. _release-21-17-1:
 
 **********************
