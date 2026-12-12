@@ -1,0 +1,1 @@
+Fix environment creation with ``--creator venv`` when no builtin creator recognizes the Python implementation.
