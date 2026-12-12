@@ -612,15 +612,8 @@ virtualenv provides activation scripts for multiple shells:
 
 .. note::
 
-    On Windows 7 and later, PowerShell's default execution policy is ``Restricted``, which prevents running the
-    ``activate.ps1`` script. You can allow locally-generated scripts to run by changing the execution policy:
-
-    .. code-block:: powershell
-
-        Set-ExecutionPolicy RemoteSigned
-
-    Since virtualenv generates ``activate.ps1`` locally for each environment, PowerShell considers it a local script
-    rather than a remote one and allows execution under the ``RemoteSigned`` policy.
+    On Windows, PowerShell's execution policy can block ``activate.ps1``. You can still
+    :ref:`use the environment without activation <use-without-activation>`.
 
 Remember: activation is optional. The following commands are equivalent:
 
