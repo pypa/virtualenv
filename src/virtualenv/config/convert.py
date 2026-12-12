@@ -64,7 +64,7 @@ class BoolType(TypeData):
     }
 
     def convert(self, value: str) -> bool:
-        """Convert the text to a boolean, ignoring case.
+        """Convert the text to a boolean, ignoring case and surrounding whitespace.
 
         :param value: the text to convert
 
@@ -73,10 +73,10 @@ class BoolType(TypeData):
         :raises ValueError: when the text is not a recognized boolean spelling
 
         """
-        if value.lower() not in self.BOOLEAN_STATES:
+        if (result := self.BOOLEAN_STATES.get(value.strip().lower())) is None:
             msg = f"Not a boolean: {value}"
             raise ValueError(msg)
-        return self.BOOLEAN_STATES[value.lower()]
+        return result
 
 
 class NoneType(TypeData):  # simplint: ignore[unexported-public-name]  # existing name

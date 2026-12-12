@@ -39,6 +39,15 @@ def test_value_bad(monkeypatch, caplog) -> None:
     assert "invalid literal" in caplog.messages[0]
 
 
+@pytest.mark.usefixtures("_empty_conf")
+def test_boolean_environment_option_accepts_surrounding_whitespace(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VIRTUALENV_NO_SEED", "  TRUE  ")
+
+    session = session_via_cli(["venv"])
+
+    assert not session.seeder.enabled
+
+
 def test_python_multi_value_prefer_newline_via_env_var(monkeypatch) -> None:
     options = VirtualEnvOptions()
     monkeypatch.setenv("VIRTUALENV_PYTHON", "python3\npython2,python27")
