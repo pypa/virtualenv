@@ -6,6 +6,23 @@
 
 .. towncrier release notes start
 
+.. _release-21-17-5:
+
+**********************
+ 21.17.5 (2026-12-12)
+**********************
+
+.. _release-21-17-5-fixed:
+
+Fixed
+-----
+
+- Fix environment creation with ``--creator venv`` when no builtin creator recognizes the Python implementation
+  (:pr:`3820`) by :user:`arod19`, Gemini and :user:`gaborbernat`.
+- In csh and tcsh, any nonempty ``VIRTUAL_ENV_DISABLE_PROMPT`` value now disables the prompt prefix, including spaces
+  and operators. Activation and deactivation preserve newlines in ``PKG_CONFIG_PATH``, ``TCL_LIBRARY`` and
+  ``TK_LIBRARY`` (:pr:`3821`) by :user:`arod19`, Gemini and :user:`gaborbernat`.
+
 .. _release-21-17-4:
 
 **********************
