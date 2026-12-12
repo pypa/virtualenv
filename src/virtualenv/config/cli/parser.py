@@ -236,7 +236,7 @@ class VirtualEnvOptions(Namespace):
         """
         if not hasattr(self, "verbose") and not hasattr(self, "quiet"):
             return None
-        return max(self.verbose - self.quiet, 0)
+        return max(getattr(self, "verbose", 0) - getattr(self, "quiet", 0), 0)
 
     # option values have any type, Namespace stores them as-is
     def set_src(self, key: str, value: Any, src: str) -> None:  # ruff:ignore[any-type]

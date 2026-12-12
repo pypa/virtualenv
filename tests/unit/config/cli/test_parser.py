@@ -25,6 +25,19 @@ if TYPE_CHECKING:
     _GenParser = Callable[[], AbstractContextManager[tuple[VirtualEnvConfigParser, _Run]]]
 
 
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        pytest.param(VirtualEnvOptions(), None, id="unset"),
+        pytest.param(VirtualEnvOptions(verbose=3), 3, id="verbose-only"),
+        pytest.param(VirtualEnvOptions(quiet=2), 0, id="quiet-only"),
+        pytest.param(VirtualEnvOptions(verbose=3, quiet=1), 2, id="both"),
+    ],
+)
+def test_verbosity_handles_partial_options(options: VirtualEnvOptions, expected: int | None) -> None:
+    assert options.verbosity == expected
+
+
 @pytest.fixture
 def gen_parser_no_conf_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _GenParser:
     for key in {key for key in os.environ if key.startswith("VIRTUALENV_")}:
