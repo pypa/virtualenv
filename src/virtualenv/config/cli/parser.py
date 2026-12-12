@@ -231,7 +231,7 @@ class VirtualEnvOptions(Namespace):
     def verbosity(self) -> int | None:
         """The verbosity level, computed as ``verbose - quiet``, clamped to zero.
 
-        The value is ``None`` until either ``--verbose`` or ``--quiet`` has been parsed.
+        If you set only one counter, the other counts as zero. If you set neither, the result is ``None``.
 
         """
         if not hasattr(self, "verbose") and not hasattr(self, "quiet"):

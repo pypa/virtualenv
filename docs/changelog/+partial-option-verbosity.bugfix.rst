@@ -1,1 +1,1 @@
-Calculate verbosity when a ``VirtualEnvOptions`` object has only one of the verbosity counters.
+Fix ``VirtualEnvOptions.verbosity`` raising ``AttributeError`` when you set only ``verbose`` or only ``quiet``.
