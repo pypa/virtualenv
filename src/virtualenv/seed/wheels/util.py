@@ -16,7 +16,7 @@ import logging
 from email.parser import HeaderParser
 from operator import attrgetter
 from typing import TYPE_CHECKING, Final
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion
@@ -139,8 +139,13 @@ class Wheel:
 
         """
         name = f"{self.distribution}-{self.version}.dist-info/METADATA"
-        with ZipFile(str(self.path), "r") as zip_file:
-            requires = HeaderParser().parsestr(zip_file.read(name).decode("utf-8")).get("Requires-Python")
+        try:
+            with ZipFile(str(self.path), "r") as zip_file:
+                requires = HeaderParser().parsestr(zip_file.read(name).decode("utf-8")).get("Requires-Python")
+        except (BadZipFile, KeyError, OSError, UnicodeError) as exception:
+            # skip an unreadable wheel as pip does, rather than abort seeding on a corrupt file in a search folder
+            _LOGGER.warning("skip %s, its metadata cannot be read because %r", self.path, exception)
+            return False
         if requires is None:
             return True
         try:

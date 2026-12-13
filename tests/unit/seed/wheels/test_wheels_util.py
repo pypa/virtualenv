@@ -109,6 +109,27 @@ def test_discover_wheels_skips_unparsable_version(tmp_path: Path, pip_wheel: Cal
     assert [wheel.version for wheel in discover_wheels(tmp_path, "pip", None, "3.12")] == ["1.0"]
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(b"not a zip", id="corrupt"),
+        pytest.param(None, id="missing-metadata"),
+    ],
+)
+def test_discover_wheels_skips_unreadable(
+    tmp_path: Path, pip_wheel: Callable[[str, str], Wheel], content: bytes | None
+) -> None:
+    broken = tmp_path / "pip-2.0-py3-none-any.whl"
+    if content is None:
+        with zipfile.ZipFile(broken, "w") as zip_file:
+            zip_file.writestr("pip/__init__.py", "")
+    else:
+        broken.write_bytes(content)
+    pip_wheel("", "1.0")
+
+    assert [wheel.version for wheel in discover_wheels(tmp_path, "pip", None, "3.12")] == ["1.0"]
+
+
 def test_from_path_rejects_unparsable_version(tmp_path: Path) -> None:
     assert Wheel.from_path(tmp_path / "pip-unparsable-py3-none-any.whl") is None
 
