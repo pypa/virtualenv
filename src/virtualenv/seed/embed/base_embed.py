@@ -6,10 +6,10 @@ __lazy_modules__ = [
     "virtualenv.config.cli.parser",
     "virtualenv.seed.wheels",
     "virtualenv.seed.wheels.embed",
+    "virtualenv.util.path",
 ]
 
 import logging
-import os
 from abc import ABC
 from argparse import SUPPRESS, ArgumentTypeError
 from pathlib import Path
@@ -19,6 +19,7 @@ from virtualenv.config.cli.parser import PathListAction
 from virtualenv.seed.seeder import Seeder
 from virtualenv.seed.wheels import Version
 from virtualenv.seed.wheels.embed import MIN, OLDEST_SUPPORTED
+from virtualenv.util.path import expand_home
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
@@ -216,8 +217,7 @@ class BaseEmbed(Seeder, ABC):
         if not value:
             msg = "extra search directory cannot be empty"
             raise ArgumentTypeError(msg)
-        # the shell expands ~ on the command line, but not in the config file or a quoted environment variable
-        return Path(os.path.expanduser(value))
+        return Path(expand_home(value))
 
 
 def _seed_version(value: str) -> str:

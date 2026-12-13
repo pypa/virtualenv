@@ -268,8 +268,9 @@ Derive configuration keys from command-line options by stripping leading ``-`` a
     python = /opt/python-3.14/bin/python
 
 Values are not interpolated, so a ``%`` needs no escaping and references such as ``%APPDATA%`` or ``%(name)s`` are kept
-as written. A leading ``~`` in ``app_data`` and ``extra_search_dir`` expands to your home folder, as it would on the
-command line.
+as written. In ``app_data`` and ``extra_search_dir``, paths such as ``~/cache`` and ``~/wheels`` start in your home
+directory. This also applies to environment variables and quoted command-line arguments. Use ``./~/cache`` for a literal
+``~`` directory. Names such as ``~guest`` stay literal.
 
 Multi-value options
 ===================
@@ -321,7 +322,9 @@ Use ``--app-data`` for an explicit cache location:
 
 An empty or whitespace-only ``--app-data`` value is an error, as is a whitespace-only ``VIRTUALENV_APP_DATA``. Check
 shell variables before using ``--app-data "$CACHE"``, especially with ``--reset-app-data``, which deletes the selected
-cache. An empty ``VIRTUALENV_APP_DATA`` or a blank ``VIRTUALENV_OVERRIDE_APP_DATA`` is treated as unset.
+cache. The reset fails if the cache is your home directory or one of its parents.
+
+An empty ``VIRTUALENV_APP_DATA`` or a blank ``VIRTUALENV_OVERRIDE_APP_DATA`` is treated as unset.
 
 A ``--app-data`` path that exists but is not a directory is an error. When ``VIRTUALENV_OVERRIDE_APP_DATA`` or the
 default cache names such a path, writable runs warn and use temporary app-data, while read-only runs fail.
