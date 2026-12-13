@@ -133,7 +133,7 @@ Activate the environment to modify your shell's PATH and environment variables.
 
     .. note::
 
-       If you encounter an execution policy error, run ``Set-ExecutionPolicy RemoteSigned`` to allow local scripts.
+       If your execution policy blocks ``Activate.ps1``, you can :ref:`run Python directly <use-without-activation>`.
 
     The path used to reach ``Activate.ps1`` cannot contain the ``PATH`` separator (``;`` on Windows, ``:`` on POSIX),
     including in a symlink name. Use a different path if activation reports this error.
@@ -165,6 +165,8 @@ Exit the virtual environment:
 
     $ deactivate
 
+.. _use-without-activation:
+
 Use without activation
 ======================
 
@@ -174,6 +176,13 @@ Use the environment without activating it by calling executables with their full
 
     $ venv/bin/python script.py
     $ venv/bin/pip install package
+
+In Windows PowerShell:
+
+.. code-block:: powershell
+
+    .\venv\Scripts\python.exe script.py
+    .\venv\Scripts\python.exe -m pip install package
 
 ``python``, ``python3`` and the versioned name reach the same interpreter, and on Windows the executables live in
 ``venv\Scripts`` under ``.exe`` names. Reach for ``pythonw.exe`` there when you want a process without a console window.
