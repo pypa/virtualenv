@@ -66,6 +66,8 @@ from .cache_migration import make_private_dirs
 if TYPE_CHECKING:
     from collections.abc import Generator
 
+    from virtualenv.util.lock import PathLockBase
+
 LOGGER: Final[logging.Logger] = logging.getLogger(__name__)  # simplint: ignore[module-variable-prefix]  # existing name
 _T = TypeVar("_T")
 
@@ -149,16 +151,18 @@ class AppDataDiskFolder(AppData):
         :yields: the path of the extracted file
 
         """
-        if to_folder is None:
-            root = self.lock / "unzip" / __version__
-        else:
-            # Read-only app data must use its own lock type to avoid creating lock files.
-            root = type(self.lock)(to_folder() if isinstance(to_folder, Callable) else to_folder)
+        root = self._extract_root(to_folder)
         with root.lock_for_key(path.name):
             dest = root.path / path.name
             if not dest.exists():
                 extract(path, dest)
             yield dest
+
+    def _extract_root(self, to_folder: Path | Callable[[], Path] | None) -> PathLockBase:
+        if to_folder is None:
+            return self.lock / "unzip" / __version__
+        # Read-only app data must use its own lock type to avoid creating lock files.
+        return type(self.lock)(to_folder() if isinstance(to_folder, Callable) else to_folder)
 
     def py_info(self, path: Path) -> PyInfoStoreDisk:
         """Return the store of the python info for the given interpreter path.

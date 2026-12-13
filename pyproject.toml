@@ -54,7 +54,7 @@ dependencies = [
   "filelock>=3.24.2,<5",
   "packaging>=26.3",
   "platformdirs<5,>=4.4",
-  "python-discovery>=1.6.1",
+  "python-discovery>=1.9.2",
   "typing-extensions>=4.16; python_version<'3.11'",
 ]
 urls."thanks.dev" = "https://thanks.dev/u/gh/gaborbernat"

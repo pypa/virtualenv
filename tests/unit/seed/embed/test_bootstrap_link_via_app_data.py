@@ -5,6 +5,7 @@ import csv
 import errno
 import hashlib
 import io
+import json
 import logging
 import os
 import shlex
@@ -1176,6 +1177,110 @@ def test_populated_read_only_cache_and_copied_app_data(tmp_path, current_fastest
     # should succeed with special flag when read-only
     with read_only_dir(temp_app_data):
         assert cli_run(["--read-only-app-data", *cmd])
+
+
+def test_read_only_app_data_refuses_missing_wheel_image(tmp_path: Path) -> None:
+    cache: Final[Path] = tmp_path / "cache"
+    cli_run(["--app-data", str(cache), "--no-seed", "--activators", "", str(tmp_path / "warm")], setup_logging=False)
+    before: Final[list[Path]] = sorted(cache.rglob("*"))
+
+    with pytest.raises(RuntimeError, match=r"read-only app data does not contain wheel image at "):
+        cli_run(
+            ["--read-only-app-data", "--app-data", str(cache), "--activators", "", str(tmp_path / "env")],
+            setup_logging=False,
+        )
+
+    assert (sorted(cache.rglob("*")), (cache / "wheel").exists()) == (before, False)
+
+
+def test_read_only_app_data_reuses_populated_image_without_writing(tmp_path: Path) -> None:
+    cache: Final[Path] = tmp_path / "cache"
+    cli_run(["--app-data", str(cache), "--activators", "", str(tmp_path / "warm")], setup_logging=False)
+    before: Final[list[Path]] = sorted(cache.rglob("*"))
+    dest: Final[Path] = tmp_path / "env"
+
+    cli_run(["--read-only-app-data", "--app-data", str(cache), "--activators", "", str(dest)], setup_logging=False)
+
+    assert (sorted(cache.rglob("*")), (dest / _SCRIPTS_DIR / _PIP_EXE).is_file()) == (before, True)
+
+
+@pytest.mark.parametrize(
+    ("seeder", "expected_error"),
+    [
+        pytest.param("app-data", r"^seed failed due to failing to download wheels pip$", id="app-data"),
+        pytest.param("pip", r"^read-only app data does not support writing to the wheel house$", id="pip"),
+    ],
+)
+def test_read_only_app_data_refuses_wheel_download(
+    tmp_path: Path, mocker: MockerFixture, caplog: pytest.LogCaptureFixture, seeder: str, expected_error: str
+) -> None:
+    cache: Final[Path] = tmp_path / "cache"
+    cli_run(["--app-data", str(cache), "--no-seed", "--activators", "", str(tmp_path / "warm")], setup_logging=False)
+    download: Final[MockType] = mocker.patch(
+        "virtualenv.seed.wheels.acquire.download_wheel",
+        autospec=True,
+        side_effect=AssertionError("download_wheel must not run for read-only app data"),
+    )
+
+    with pytest.raises(RuntimeError, match=expected_error):
+        cli_run(
+            [
+                "--read-only-app-data",
+                "--app-data",
+                str(cache),
+                "--seeder",
+                seeder,
+                "--download",
+                "--no-setuptools",
+                "--activators",
+                "",
+                str(tmp_path / "env"),
+            ],
+            setup_logging=False,
+        )
+
+    assert (
+        download.called,
+        (cache / "wheel").exists(),
+        seeder == "pip" or "read-only app data does not support writing to the wheel house" in caplog.text,
+    ) == (False, False, True)
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        pytest.param({}, id="valid"),
+        pytest.param({"st_mtime": -1}, id="stale-mtime"),
+        pytest.param({"hash": "outdated"}, id="mismatched-hash"),
+        pytest.param({"content": {"invalid": True}}, id="invalid-schema"),
+    ],
+)
+def test_read_only_app_data_keeps_py_info_entry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    updates: dict[str, int | str | dict[str, bool]],
+) -> None:
+    cache: Final[Path] = tmp_path / "cache"
+    exe_path: Final[Path] = Path(sys.executable).absolute()
+    exe_key: Final[tuple[Path, str | None]] = (exe_path, None)
+    monkeypatch.delitem(cached_py_info._CACHE, exe_key, raising=False)  # ruff:ignore[private-member-access]  # disk cache
+    cli_run(["--app-data", str(cache), "--no-seed", "--activators", "", str(tmp_path / "warm")], setup_logging=False)
+    py_info_file: Final[Path] = ReadOnlyAppData(str(cache)).py_info(exe_path).file
+    updated_content: Final[str] = json.dumps({**json.loads(py_info_file.read_text(encoding="utf-8")), **updates})
+    py_info_file.write_text(updated_content, encoding="utf-8")
+    before: Final[list[Path]] = sorted(cache.rglob("*"))
+    cached_py_info._CACHE.pop(exe_key, None)  # ruff:ignore[private-member-access]  # read disk cache on next run
+
+    session: Final[Session] = cli_run(
+        ["--read-only-app-data", "--app-data", str(cache), "--no-seed", "--activators", "", str(tmp_path / "env")],
+        setup_logging=False,
+    )
+
+    assert (
+        session.creator.exe.is_file(),
+        py_info_file.read_text(encoding="utf-8"),
+        sorted(cache.rglob("*")),
+    ) == (True, updated_content, before)
 
 
 @pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="directory permissions that bind the current user")

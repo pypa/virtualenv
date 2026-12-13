@@ -20,11 +20,13 @@ if TYPE_CHECKING:
 class AppData(ABC):
     """Abstract storage interface for the virtualenv application.
 
+    :var read_only: whether the store refuses writes to disk
     :var reuse_custom_wheels: whether the user selected a cache for private index builds
     :var wheel_index: the namespace for downloaded wheels and update records
 
     """
 
+    read_only: bool = False
     reuse_custom_wheels: bool = False
     wheel_index: str = "pypi"
 

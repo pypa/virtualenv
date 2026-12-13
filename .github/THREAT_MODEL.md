@@ -65,7 +65,9 @@ model.
 - The [app-data directory][src-app-data], a per-user cache directory from [platformdirs] unless the user picks another
   with [`--app-data`][cli-app-data] or [`VIRTUALENV_OVERRIDE_APP_DATA`][usage-override-app-data]. It holds downloaded
   wheels, extracted wheel images, cached interpreter information and the periodic update log. virtualenv reads these
-  back without re-verifying them.
+  back without re-verifying them. With [`--read-only-app-data`][cli-read-only-app-data], virtualenv reads only
+  pre-populated entries and refuses wheel downloads, wheel image builds, zipapp extractions and cache deletions in that
+  directory.
 - Installed plugins. virtualenv imports each entry point in the four groups above on start-up, selected or not. A
   built-in entry point wins over a third-party one with the same name.
 - PyPI over verified TLS. For seed wheels that `--download` or the [periodic update][src-periodic-update] fetches, pip
@@ -356,7 +358,11 @@ upgrade publish job, which pushes the upgrade branch with the workflow token. [p
 builds the changelog in a job with no credentials, from tools that a hash-pinned lock fixes, and a second job mints the
 release App token to create the signed release commit and tag through the GitHub API. The commit takes only
 `docs/changelog.rst` from the first job. PyPI uploads use trusted publishing (S1). In the tool, the app-data seeder
-[marks the extracted wheel image read-only][src-symlink] when it links packages by symlink.
+[marks the extracted wheel image read-only][src-symlink] when it links packages by symlink. With
+[`--read-only-app-data`][cli-read-only-app-data], the [read-only store][src-read-only] and
+[app-data seeder][src-via-app-data] refuse wheel-house creation, wheel downloads, missing wheel image builds, missing
+zipapp extractions and deleting cached interpreter metadata; [test_read_only.py][tests-read-only] and
+[test_bootstrap_link_via_app_data.py][tests-app-data] check each path.
 
 virtualenv uses fail-safe defaults on the network and in the batch activator. If the TLS handshake with the PyPI
 metadata API fails, virtualenv does not retry without verification; the unverified fallback needs the
@@ -413,6 +419,7 @@ the workflows as I1 describes, and [scorecard.yaml][workflow-scorecard] runs [Op
 [cli-extra-search-dir]: https://virtualenv.pypa.io/en/latest/reference/cli.html#extra-search-dir
 [cli-no-periodic-update]: https://virtualenv.pypa.io/en/latest/reference/cli.html#no-periodic-update
 [cli-prompt]: https://virtualenv.pypa.io/en/latest/reference/cli.html#prompt
+[cli-read-only-app-data]: https://virtualenv.pypa.io/en/latest/reference/cli.html#read-only-app-data
 [commons]: https://commons.apache.org/threat-model-0.1.0.html
 [cve-2026-22702]: https://www.cve.org/CVERecord?id=CVE-2026-22702
 [cwe-22]: https://cwe.mitre.org/data/definitions/22.html
@@ -537,9 +544,11 @@ the workflows as I1 describes, and [scorecard.yaml][workflow-scorecard] runs [Op
 [src-periodic-update]: https://github.com/pypa/virtualenv/blob/main/src/virtualenv/seed/wheels/periodic_update.py
 [src-plugin-base]: https://github.com/pypa/virtualenv/blob/main/src/virtualenv/run/plugin/base.py
 [src-pyenv-cfg]: https://github.com/pypa/virtualenv/blob/main/src/virtualenv/create/pyenv_cfg.py
+[src-read-only]: https://github.com/pypa/virtualenv/blob/main/src/virtualenv/app_data/read_only.py
 [src-ref]: https://github.com/pypa/virtualenv/blob/main/src/virtualenv/create/via_global_ref/builtin/ref.py
 [src-symlink]: https://github.com/pypa/virtualenv/blob/main/src/virtualenv/seed/embed/via_app_data/pip_install/symlink.py
 [src-text]: https://github.com/pypa/virtualenv/blob/main/src/virtualenv/util/text.py
+[src-via-app-data]: https://github.com/pypa/virtualenv/blob/main/src/virtualenv/seed/embed/via_app_data/via_app_data.py
 [src-zipapp]: https://github.com/pypa/virtualenv/blob/main/src/virtualenv/util/zipapp.py
 [stride]: https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats#stride-model
 [sys-path-init]: https://docs.python.org/3/library/sys_path_init.html
@@ -558,6 +567,7 @@ the workflows as I1 describes, and [scorecard.yaml][workflow-scorecard] runs [Op
 [tests-periodic-update]: https://github.com/pypa/virtualenv/blob/main/tests/unit/seed/wheels/test_periodic_update.py
 [tests-property]: https://github.com/pypa/virtualenv/tree/main/tests/property
 [tests-pyenv-cfg]: https://github.com/pypa/virtualenv/blob/main/tests/property/test_pyenv_cfg.py
+[tests-read-only]: https://github.com/pypa/virtualenv/blob/main/tests/unit/app_data/test_read_only.py
 [tests-ref]: https://github.com/pypa/virtualenv/blob/main/tests/unit/create/via_global_ref/builtin/test_ref.py
 [tests-util]: https://github.com/pypa/virtualenv/blob/main/tests/unit/test_util.py
 [tox]: https://tox.wiki/

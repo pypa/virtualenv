@@ -122,7 +122,7 @@ class FromAppData(BaseEmbed):
                         creator.interpreter.version_release_str, Path(installer_class.__name__) / wheel.sha256
                     )
                     installer = installer_class(wheel.path, creator, wheel_img)
-                    _build_wheel_image(self.app_data.lock / wheel_img.parent, wheel_img.name, installer)
+                    self._prepare_wheel_image(wheel_img, installer)
                     with install_lock:
                         # version_info is a VersionInfo, which install types as a plain tuple
                         installer.install(creator.interpreter.version_info)  # ty: ignore[invalid-argument-type]
@@ -204,6 +204,14 @@ class FromAppData(BaseEmbed):
         if self.symlinks and pip_version_tuple and pip_version_tuple >= (19, 3):  # symlink support requires pip 19.3+
             return SymlinkPipInstall
         return CopyPipInstall
+
+    def _prepare_wheel_image(self, wheel_img: Path, installer: PipInstall) -> None:
+        if self.app_data.read_only:
+            if not installer.has_image():
+                msg = f"read-only app data does not contain wheel image at {wheel_img}"
+                raise RuntimeError(msg)
+            return
+        _build_wheel_image(self.app_data.lock / wheel_img.parent, wheel_img.name, installer)
 
     def _run_workers(self, work: Iterable[Callable[[], None]]) -> None:
         with ThreadPoolExecutor() as executor:
