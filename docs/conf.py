@@ -100,4 +100,5 @@ def setup(app) -> None:
     app.add_role("literal_data", literal_data)
 
 
+llms_txt_suppress_unknown_node_warnings = ["abbreviation", "label", "mermaid"]
 markdown_http_base = os.environ.get("READTHEDOCS_CANONICAL_URL", "")
