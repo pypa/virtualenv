@@ -5,9 +5,15 @@ import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+from docutils import nodes
+from sphinxcontrib.mermaid import mermaid
 
 from virtualenv.version import __version__
+
+if TYPE_CHECKING:
+    from sphinx.application import Sphinx
 
 company: Final[str] = "PyPA"
 name = "virtualenv"
@@ -98,7 +104,19 @@ def setup(app) -> None:
     app.add_css_file("custom.css")
     app.add_directive(CliTable.name, CliTable)
     app.add_role("literal_data", literal_data)
+    app.connect("doctree-resolved", _render_markdown_nodes)
 
 
-llms_txt_suppress_unknown_node_warnings = ["abbreviation", "label", "mermaid"]
+def _render_markdown_nodes(app: Sphinx, tree: nodes.document, _docname: str) -> None:
+    if app.builder.format != "markdown":
+        return
+    for diagram in tree.findall(mermaid):
+        diagram.replace_self(nodes.literal_block("", diagram["code"], language="mermaid"))
+    for label in tree.findall(nodes.label):
+        if isinstance(label.parent, nodes.container) and label.parent.get("type") == "tab":
+            label.replace_self(nodes.paragraph("", "", nodes.strong("", "", *label.children)))
+    for separator in tree.findall(nodes.abbreviation):
+        separator.replace_self(nodes.Text(separator.astext()))
+
+
 markdown_http_base = os.environ.get("READTHEDOCS_CANONICAL_URL", "")
