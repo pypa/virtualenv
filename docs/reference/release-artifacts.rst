@@ -137,7 +137,11 @@ Zipapp SBOM
 ***************************
 
 Some older virtualenv releases embed ``pip`` 26.0.1 and ``setuptools`` 82.0.1 for Python 3.9. Both wheels have published
-advisories. Use Python 3.10 or later to create environments with newer versions of both packages.
+advisories. virtualenv 21.16.0 removed both wheels and requires Python 3.10 or later.
+
+If a scanner blocks :pypi:`pre-commit` because of either wheel, upgrade virtualenv to 21.16.0 or later in the
+environment that runs ``pre-commit``. Upgrading ``pip`` in a hook environment leaves the wheel inside virtualenv
+unchanged.
 
 ***********************
  Build reproducibility

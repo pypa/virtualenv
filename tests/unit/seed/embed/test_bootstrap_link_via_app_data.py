@@ -2013,25 +2013,27 @@ def test_symlink_seed_reports_compilation_failure(tmp_path: Path, mocker: Mocker
 @pytest.mark.skipif(not fs_supports_symlink(), reason="requires symlinks")
 def test_symlink_seed_replaces_dangling_symlinks(tmp_path: Path) -> None:
     env_dir: Final[Path] = tmp_path / "env"
-    cache1: Final[Path] = tmp_path / "cache1"
-    cache2: Final[Path] = tmp_path / "cache2"
+    old_cache: Final[Path] = tmp_path / "old_cache"
+    new_cache: Final[Path] = tmp_path / "new_cache"
     base_args: Final[list[str]] = [
         str(env_dir),
         "--symlink-app-data",
+        "--no-setuptools",
         "--pip",
         "embed",
         "--no-periodic-update",
         "--activators=",
     ]
-    first: Final[Session] = cli_run([*base_args, "--app-data", str(cache1)])
-    safe_delete_read_only(cache1)
+    first: Final[Session] = cli_run([*base_args, "--app-data", str(old_cache)])
+    safe_delete_read_only(old_cache)
     assert (first.creator.purelib / "pip").is_symlink()
     assert not (first.creator.purelib / "pip").exists()
 
-    second: Final[Session] = cli_run([*base_args, "--app-data", str(cache2)])
+    second: Final[Session] = cli_run([*base_args, "--app-data", str(new_cache)])
     pip_link: Final[Path] = second.creator.purelib / "pip"
     assert pip_link.is_symlink()
-    assert pip_link.resolve().is_relative_to(cache2.resolve())
+    assert (pip_link / "__init__.py").is_file()
+    assert pip_link.resolve().is_relative_to(new_cache.resolve())
 
 
 @pytest.mark.skipif(not fs_supports_symlink(), reason="requires symlinks")
@@ -2040,6 +2042,7 @@ def test_symlink_seed_replaces_leftover_directory(tmp_path: Path) -> None:
     cache: Final[Path] = tmp_path / "cache"
     first: Final[Session] = cli_run([
         str(env_dir),
+        "--no-setuptools",
         "--pip",
         "embed",
         "--app-data",
@@ -2052,6 +2055,7 @@ def test_symlink_seed_replaces_leftover_directory(tmp_path: Path) -> None:
     second: Final[Session] = cli_run([
         str(env_dir),
         "--symlink-app-data",
+        "--no-setuptools",
         "--pip",
         "embed",
         "--app-data",
@@ -2061,6 +2065,7 @@ def test_symlink_seed_replaces_leftover_directory(tmp_path: Path) -> None:
     ])
     pip_link: Final[Path] = second.creator.purelib / "pip"
     assert pip_link.is_symlink()
+    assert (pip_link / "__init__.py").is_file()
     assert pip_link.resolve().is_relative_to(cache.resolve())
 
 
