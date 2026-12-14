@@ -21,31 +21,31 @@ BUNDLE_FOLDER: Final[Path] = Path(__file__).absolute().parent
 #: The bundled wheel file names, keyed by the Python version they support, then by distribution.
 BUNDLE_SUPPORT: Final[dict[str, dict[str, str]]] = {
     "3.10": {
-        "pip": "pip-26.3-py3-none-any.whl",
+        "pip": "pip-26.3.1-py3-none-any.whl",
         "setuptools": "setuptools-84.2.1-py3-none-any.whl",
     },
     "3.11": {
-        "pip": "pip-26.3-py3-none-any.whl",
+        "pip": "pip-26.3.1-py3-none-any.whl",
         "setuptools": "setuptools-84.2.1-py3-none-any.whl",
     },
     "3.12": {
-        "pip": "pip-26.3-py3-none-any.whl",
+        "pip": "pip-26.3.1-py3-none-any.whl",
         "setuptools": "setuptools-84.2.1-py3-none-any.whl",
     },
     "3.13": {
-        "pip": "pip-26.3-py3-none-any.whl",
+        "pip": "pip-26.3.1-py3-none-any.whl",
         "setuptools": "setuptools-84.2.1-py3-none-any.whl",
     },
     "3.14": {
-        "pip": "pip-26.3-py3-none-any.whl",
+        "pip": "pip-26.3.1-py3-none-any.whl",
         "setuptools": "setuptools-84.2.1-py3-none-any.whl",
     },
     "3.15": {
-        "pip": "pip-26.3-py3-none-any.whl",
+        "pip": "pip-26.3.1-py3-none-any.whl",
         "setuptools": "setuptools-84.2.1-py3-none-any.whl",
     },
     "3.16": {
-        "pip": "pip-26.3-py3-none-any.whl",
+        "pip": "pip-26.3.1-py3-none-any.whl",
         "setuptools": "setuptools-84.2.1-py3-none-any.whl",
     },
 }
@@ -67,7 +67,7 @@ OLDEST_SUPPORTED: Final[tuple[int, ...]] = _release_tuple(MIN)
 # being handed to pip. Generated together with ``BUNDLE_SUPPORT`` by ``tasks/upgrade_wheels.py``.
 #: The SHA-256 digest of each bundled wheel file, keyed by file name.
 BUNDLE_SHA256: Final[dict[str, str]] = {
-    "pip-26.3-py3-none-any.whl": "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
+    "pip-26.3.1-py3-none-any.whl": "5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb",
     "setuptools-84.2.1-py3-none-any.whl": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
 }
 
