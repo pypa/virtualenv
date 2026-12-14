@@ -221,9 +221,13 @@ class _CountedFileLock(FileLock):
 
     # force is a flag of the lock API, callers set it by keyword
     def release(self, force: bool = False) -> None:  # ruff:ignore[boolean-default-value-positional-argument]
+        # filelock can finalize an abandoned lock on a thread that cannot take the owner's RLock.
+        if force:
+            super().release(force=True)
+            return
         with self.thread_safe:
             if self.count > 0:
-                if self.count == 1 or force:
+                if self.count == 1:
                     super().release(force=force)
                 self.count -= 1
                 # Each acquire takes the RLock, including recursive acquisitions.

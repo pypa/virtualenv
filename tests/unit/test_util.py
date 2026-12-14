@@ -1392,15 +1392,18 @@ def test_reentrant_file_lock_drops_abandoned_entries(tmp_path: Path, collect_gar
         assert other.is_locked
 
 
-def test_reentrant_file_lock_discarded_by_another_thread(tmp_path: Path) -> None:
-    with ReentrantFileLock(tmp_path):
-        abandoned = [ExitStack()]
-        abandoned[0].enter_context(ReentrantFileLock(tmp_path))
+def test_reentrant_file_lock_discarded_by_another_thread(tmp_path: Path, collect_garbage: Callable[[], None]) -> None:
+    abandoned = [ExitStack()]
+    abandoned[0].enter_context(ReentrantFileLock(tmp_path))
 
-        worker = threading.Thread(target=abandoned.clear, daemon=True)
-        worker.start()
-        worker.join(timeout=5)
-        assert not worker.is_alive()
+    def discard() -> None:
+        abandoned.clear()
+        collect_garbage()
+
+    worker = threading.Thread(target=discard, daemon=True)
+    worker.start()
+    worker.join(timeout=5)
+    assert not worker.is_alive()
 
 
 def test_reentrant_file_lock_drops_the_store_entry_when_release_fails(tmp_path: Path, mocker: MockerFixture) -> None:
