@@ -45,6 +45,7 @@ if TYPE_CHECKING:
     from pytest_mock import MockerFixture, MockType, SpyType
 
     from virtualenv.run.session import Session
+    from virtualenv.util.lock import PathLockBase
 
 _SCRIPTS_DIR: Final[str] = "Scripts" if os.name == "nt" else "bin"
 _PIP_EXE: Final[str] = "pip.exe" if os.name == "nt" else "pip"
@@ -600,7 +601,7 @@ def test_seed_package_installs_do_not_overlap(tmp_path: Path, mocker: MockerFixt
     overlap: Final[Barrier] = Barrier(2)
     concurrent: Final[list[CopyPipInstall]] = []
 
-    def build_image(*_args: object) -> None:
+    def build_image(*_args: PathLockBase | str | PipInstall, **_kwargs: bool) -> None:
         ready.wait(timeout=5)
 
     def install(installer: CopyPipInstall, _version_info: tuple[int, ...]) -> None:
@@ -1176,6 +1177,74 @@ def test_populated_read_only_cache_and_copied_app_data(tmp_path, current_fastest
     # should succeed with special flag when read-only
     with read_only_dir(temp_app_data):
         assert cli_run(["--read-only-app-data", *cmd])
+
+
+def test_read_only_app_data_refuses_missing_wheel_image(tmp_path: Path) -> None:
+    cache: Final[Path] = tmp_path / "cache"
+    cli_run(["--app-data", str(cache), "--no-seed", "--activators", "", str(tmp_path / "warm")], setup_logging=False)
+    before: Final[list[Path]] = sorted(cache.rglob("*"))
+
+    with pytest.raises(RuntimeError, match=r"read-only app data does not contain wheel image at "):
+        cli_run(
+            ["--read-only-app-data", "--app-data", str(cache), "--activators", "", str(tmp_path / "env")],
+            setup_logging=False,
+        )
+
+    assert (sorted(cache.rglob("*")), (cache / "wheel").exists()) == (before, False)
+
+
+def test_read_only_app_data_reuses_populated_image_without_writing(tmp_path: Path) -> None:
+    cache: Final[Path] = tmp_path / "cache"
+    cli_run(["--app-data", str(cache), "--activators", "", str(tmp_path / "warm")], setup_logging=False)
+    before: Final[list[Path]] = sorted(cache.rglob("*"))
+    dest: Final[Path] = tmp_path / "env"
+
+    cli_run(["--read-only-app-data", "--app-data", str(cache), "--activators", "", str(dest)], setup_logging=False)
+
+    assert (sorted(cache.rglob("*")), (dest / _SCRIPTS_DIR / _PIP_EXE).is_file()) == (before, True)
+
+
+@pytest.mark.parametrize(
+    ("seeder", "expected_error"),
+    [
+        pytest.param("app-data", r"^seed failed due to failing to download wheels pip$", id="app-data"),
+        pytest.param("pip", r"^read-only app data does not support writing to the wheel house$", id="pip"),
+    ],
+)
+def test_read_only_app_data_refuses_wheel_download(
+    tmp_path: Path, mocker: MockerFixture, caplog: pytest.LogCaptureFixture, seeder: str, expected_error: str
+) -> None:
+    cache: Final[Path] = tmp_path / "cache"
+    cli_run(["--app-data", str(cache), "--no-seed", "--activators", "", str(tmp_path / "warm")], setup_logging=False)
+    download: Final[MockType] = mocker.patch(
+        "virtualenv.seed.wheels.acquire.download_wheel",
+        autospec=True,
+        side_effect=AssertionError("download_wheel must not run for read-only app data"),
+    )
+
+    with pytest.raises(RuntimeError, match=expected_error):
+        cli_run(
+            [
+                "--read-only-app-data",
+                "--app-data",
+                str(cache),
+                "--seeder",
+                seeder,
+                "--download",
+                "--no-setuptools",
+                "--activators",
+                "",
+                str(tmp_path / "env"),
+            ],
+            env={**os.environ, "PIP_INDEX_URL": "https://mirror.example/simple"},
+            setup_logging=False,
+        )
+
+    assert (
+        download.called,
+        (cache / "wheel").exists(),
+        seeder == "pip" or "read-only app data does not support writing to the wheel house" in caplog.text,
+    ) == (False, False, True)
 
 
 @pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="directory permissions that bind the current user")

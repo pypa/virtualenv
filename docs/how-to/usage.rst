@@ -342,6 +342,10 @@ When no default cache path is available, virtualenv uses temporary app-data and 
 ``VIRTUALENV_OVERRIDE_APP_DATA`` or ``--app-data`` to use a persistent cache. ``--read-only-app-data`` needs an explicit
 cache path in this case.
 
+Before using ``--read-only-app-data``, create an environment without the flag to populate the cache. The app-data seeder
+needs an existing image for each seed wheel. The zipapp also needs its files already extracted. If a file is missing or
+a seed package needs downloading, virtualenv stops and leaves the cache unchanged.
+
 An unresolved or relative home or XDG-derived cache path is not used as a default. If the path provider falls back to an
 absolute home-based location, that location remains usable.
 

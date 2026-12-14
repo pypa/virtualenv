@@ -22,11 +22,13 @@ class ReadOnlyAppData(AppDataDiskFolder):
     :raises RuntimeError: when the folder does not exist
 
     :var can_update: always ``False``, the data cannot be updated
+    :var read_only: always ``True``, writes to the folder are refused
     :var lock: the lock that never locks, since nothing is written
 
     """
 
     can_update = False
+    read_only = True
 
     def __init__(self, folder: str) -> None:
         if not os.path.isdir(folder):
@@ -34,6 +36,16 @@ class ReadOnlyAppData(AppDataDiskFolder):
             raise RuntimeError(msg)
         super().__init__(folder)
         self.lock = NoOpFileLock(folder)
+
+    @property
+    def house(self) -> NoReturn:
+        """Refuse to provide a writable wheel house, since the folder is read-only.
+
+        :raises RuntimeError: always
+
+        """
+        msg = "read-only app data does not support writing to the wheel house"
+        raise RuntimeError(msg)
 
     def reset(self) -> None:
         """Refuse to reset, since the folder is read-only.
@@ -80,6 +92,10 @@ class _PyInfoStoreDiskReadOnly(PyInfoStoreDisk):
     def write(self, content: str) -> NoReturn:  # ruff:ignore[unused-method-argument]
         msg = "read-only app data python info cannot be updated"
         raise RuntimeError(msg)
+
+    def remove(self) -> NoReturn:
+        msg = "read-only app data python info cannot be removed"
+        raise PermissionError(msg)
 
 
 __all__ = [

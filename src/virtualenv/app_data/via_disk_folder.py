@@ -157,6 +157,8 @@ class AppDataDiskFolder(AppData):
         :param to_folder: the folder to extract into (or a callable returning it), ``None`` for the default ``unzip``
             folder
 
+        :raises RuntimeError: when the file is missing from a read-only cache
+
         :yields: the path of the extracted file
 
         """
@@ -168,6 +170,9 @@ class AppDataDiskFolder(AppData):
         with root.lock_for_key(path.name):
             dest = root.path / path.name
             if not dest.exists():
+                if self.read_only:
+                    msg = f"read-only app data does not contain extracted file {dest}"
+                    raise RuntimeError(msg)
                 extract(path, dest)
             yield dest
 
