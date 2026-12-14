@@ -4884,7 +4884,6 @@ command-line = [
     "--all-groups",
     "--all-extras",
     "--no-cache",
-    "--upgrade",
 ]
 input-path = "pyproject.toml"
 mode = "universal"
@@ -4896,6 +4895,6 @@ platforms = [
 
 [tool.nab.validation]
 version = 1
-all-inputs-sha256 = "9ebd341866068d16c5cab22b6a3f6bc99bda66e77f33a9463a82c2edaa2ba2ad"
+all-inputs-sha256 = "d265f353e150a2c5d794af06a8d60b07545e25062d54b2931aa9bcb8d1ea4014"
 selection-inputs-sha256 = "49894d52389ed2c819e862a3324ffca888d8ff48da0de1e21c793dd84893314b"
 contents-sha256 = "1208662b1701c8d444eb58fdbc273df230a64718f65681fd3222a70631a40d1c"
