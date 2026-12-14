@@ -13,7 +13,7 @@
     "tag": "4.9.3"
   },
   "mermaid": {
-    "version": "12.4.0"
+    "version": "12.4.1"
   },
   "nushell": {
     "assets": {
@@ -36,17 +36,17 @@
     "assets": {
       "Linux": {
         "name": "rustpython-release-Linux-x86_64-unknown-linux-gnu",
-        "sha256": "6116a6996b9112fd2835cb001497597e166f5cf8dab4d43b6a59df8ae57b8379"
+        "sha256": "f1a72ad76c06a4841ec21a939a5aab8c2b2cdd898d3b14f4f236e1a42f0daa8a"
       },
       "Windows": {
         "name": "rustpython-release-Windows-x86_64-pc-windows-msvc.exe",
-        "sha256": "cd0dbf7f9a7c74c352fe68d411f83b938c3fa7d374b1c31891af462b44b05c90"
+        "sha256": "39bde4df6ba39b5e95901574cd076f52439e2eab7c857a82526760517b867c01"
       },
       "macOS": {
         "name": "rustpython-release-macOS-aarch64-apple-darwin",
-        "sha256": "71a71dc26d43cc2d2ab7c062435189aeb666369dc8575a0c401c7b15a7fd70a8"
+        "sha256": "50775205c037cb3ce9f223736fbbb76aed829f4e0fea760bc30b32d49e2c9452"
       }
     },
-    "tag": "2026-12-07-main-111"
+    "tag": "2026-12-14-main-112"
   }
 }
