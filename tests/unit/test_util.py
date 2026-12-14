@@ -1368,6 +1368,46 @@ def test_reentrant_file_lock_drops_the_store_entry_when_entering_fails(tmp_path:
         assert create_lock.spy_return is not failed
 
 
+def test_reentrant_file_lock_nested_context_manager(tmp_path: Path, mocker: MockerFixture) -> None:
+    lock = ReentrantFileLock(tmp_path)
+    create_lock = mocker.spy(lock, "_create_lock")
+
+    def acquire_from_another_thread() -> None:
+        counted_lock.acquire(timeout=0.05)
+        counted_lock.release()
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+        with lock:
+            with lock:
+                counted_lock = create_lock.spy_return
+            # Exiting the inner context must keep the outer context protected.
+            with pytest.raises(Timeout):
+                executor.submit(acquire_from_another_thread).result(timeout=5)
+        executor.submit(acquire_from_another_thread).result(timeout=5)
+
+    with lock:
+        assert create_lock.spy_return is not counted_lock
+
+
+def test_reentrant_file_lock_drops_the_store_entry_when_release_fails(tmp_path: Path, mocker: MockerFixture) -> None:
+    lock = ReentrantFileLock(tmp_path)
+    create_lock = mocker.spy(lock, "_create_lock")
+
+    def failing_release(counted: FileLock) -> None:
+        counted.release()
+        msg = "release failed"
+        raise OSError(msg)
+
+    failing = mocker.patch.object(lock, "_release", side_effect=failing_release)
+    with pytest.raises(OSError, match="release failed"), lock:
+        pass
+    failed = create_lock.spy_return
+    mocker.stop(failing)
+
+    with lock:
+        assert create_lock.spy_return is not failed
+
+
 def test_default_app_data_dir_override_env_var(tmp_path: Path) -> None:
     custom = str(tmp_path / "custom")
     env = {"VIRTUALENV_OVERRIDE_APP_DATA": custom}
