@@ -7,13 +7,12 @@ __lazy_modules__ = [
     "virtualenv.util.subprocess",
 ]
 
-import os
 import posixpath
 from stat import S_IREAD, S_IRGRP, S_IROTH
 from typing import TYPE_CHECKING, Final
 
 from virtualenv.util.error import ProcessCallFailedError
-from virtualenv.util.path import safe_delete, safe_delete_read_only, set_tree
+from virtualenv.util.path import safe_delete, safe_delete_read_only, set_tree, symlink
 from virtualenv.util.subprocess import run_cmd
 
 from .base import PipInstall
@@ -51,7 +50,7 @@ class SymlinkPipInstall(PipInstall):
         ]
 
     def _sync(self, src: Path, dst: Path) -> None:
-        os.symlink(str(src), str(dst))
+        symlink(src, dst)
 
     def _generate_new_files(self, folder: Path, dist_info: Path) -> set[Path]:
         # create the pyc files, as the build image will be R/O

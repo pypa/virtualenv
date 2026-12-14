@@ -34,7 +34,7 @@ from virtualenv.seed.embed.via_app_data.pip_install.base import PipInstall, shel
 from virtualenv.seed.embed.via_app_data.pip_install.copy import CopyPipInstall
 from virtualenv.seed.embed.via_app_data.pip_install.symlink import SymlinkPipInstall
 from virtualenv.seed.wheels.embed import BUNDLE_FOLDER, BUNDLE_SHA256, BUNDLE_SUPPORT, get_embed_wheel
-from virtualenv.util.path import safe_delete
+from virtualenv.util.path import safe_delete, safe_delete_read_only
 from virtualenv.version import __version__
 
 if TYPE_CHECKING:
@@ -2008,6 +2008,60 @@ def test_symlink_seed_reports_compilation_failure(tmp_path: Path, mocker: Mocker
             str(tmp_path / "cache"),
             "--no-periodic-update",
         ])
+
+
+@pytest.mark.skipif(not fs_supports_symlink(), reason="requires symlinks")
+def test_symlink_seed_replaces_dangling_symlinks(tmp_path: Path) -> None:
+    env_dir: Final[Path] = tmp_path / "env"
+    cache1: Final[Path] = tmp_path / "cache1"
+    cache2: Final[Path] = tmp_path / "cache2"
+    base_args: Final[list[str]] = [
+        str(env_dir),
+        "--symlink-app-data",
+        "--pip",
+        "embed",
+        "--no-periodic-update",
+        "--activators=",
+    ]
+    first: Final[Session] = cli_run([*base_args, "--app-data", str(cache1)])
+    safe_delete_read_only(cache1)
+    assert (first.creator.purelib / "pip").is_symlink()
+    assert not (first.creator.purelib / "pip").exists()
+
+    second: Final[Session] = cli_run([*base_args, "--app-data", str(cache2)])
+    pip_link: Final[Path] = second.creator.purelib / "pip"
+    assert pip_link.is_symlink()
+    assert pip_link.resolve().is_relative_to(cache2.resolve())
+
+
+@pytest.mark.skipif(not fs_supports_symlink(), reason="requires symlinks")
+def test_symlink_seed_replaces_leftover_directory(tmp_path: Path) -> None:
+    env_dir: Final[Path] = tmp_path / "env"
+    cache: Final[Path] = tmp_path / "cache"
+    first: Final[Session] = cli_run([
+        str(env_dir),
+        "--pip",
+        "embed",
+        "--app-data",
+        str(cache),
+        "--no-periodic-update",
+        "--activators=",
+    ])
+    (first.creator.purelib / "pip" / "leftover.txt").write_text("stale", encoding="utf-8")
+
+    second: Final[Session] = cli_run([
+        str(env_dir),
+        "--symlink-app-data",
+        "--pip",
+        "embed",
+        "--app-data",
+        str(cache),
+        "--no-periodic-update",
+        "--activators=",
+    ])
+    pip_link: Final[Path] = second.creator.purelib / "pip"
+    assert pip_link.is_symlink()
+    assert pip_link.resolve().is_relative_to(cache.resolve())
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX shell launchers")
