@@ -6,6 +6,46 @@
 
 .. towncrier release notes start
 
+.. _release-21-18-0:
+
+**********************
+ 21.18.0 (2026-12-14)
+**********************
+
+.. _release-21-18-0-changes:
+
+Changes
+-------
+
+- A leading ``~`` in ``--app-data`` and ``--extra-search-dir`` now expands to your home directory, including in
+  ``virtualenv.ini`` and environment variables. Use ``./~/cache`` for a literal ``~`` directory. ``--reset-app-data``
+  refuses to delete your home directory or any of its parents (:pr:`3825`) by :user:`darrenhuai` and
+  :user:`gaborbernat`.
+
+.. _release-21-18-0-fixed:
+
+Fixed
+-----
+
+- Nested ``with`` blocks can reuse the same ``ReentrantFileLock``. Exiting the outer block now releases the folder lock
+  instead of raising ``AttributeError`` (:pr:`3830`) by :user:`arod19` and :user:`gaborbernat`.
+- Respect ``--read-only-app-data`` even when the cache directory is writable. virtualenv refuses to download wheels,
+  build missing wheel images or extract missing zipapp files. It leaves stale interpreter records in place and requires
+  ``python-discovery`` 1.9.2 or later to query the interpreter again (:pr:`3826`) by :user:`cosmoh8sgrass` and
+  :user:`gaborbernat`.
+- Skip wheels with unreadable metadata in ``--extra-search-dir``. virtualenv warns about the file and keeps looking for
+  a compatible wheel (:pr:`3827`) by :user:`allyxzs` and :user:`gaborbernat`.
+- Upgrade embedded wheels: pip to ``26.3.1`` from ``26.3`` (:pr:`3831`) by :user:`virtualenv-release` and
+  :user:`github-actions`.
+
+.. _release-21-18-0-documentation:
+
+Documentation
+-------------
+
+- Show how to use a virtual environment in PowerShell when execution policy blocks the activation script (:pr:`3824`) by
+  :user:`JOEL-JOSEPH-KB`.
+
 .. _release-21-17-5:
 
 **********************
