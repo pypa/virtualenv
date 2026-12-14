@@ -215,3 +215,82 @@ def test_ini_list_option_items(
     session_via_cli(["venv"], options=options)
 
     assert getattr(options, dest) == expected
+
+
+@pytest.fixture
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (home := tmp_path / "users" / "home").mkdir(parents=True)
+    (work := tmp_path / "work").mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.chdir(work)
+    return home
+
+
+def test_ini_path_options_expand_user(home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (home / "wheels").mkdir()
+    config_file: Final[Path] = tmp_path / "conf.ini"
+    config_file.write_text("[virtualenv]\napp_data = ~/cache\nextra_search_dir = ~/wheels\n", encoding="utf-8")
+    monkeypatch.setenv("VIRTUALENV_CONFIG_FILE", str(config_file))
+
+    session: Final[Session] = session_via_cli(["venv"])
+
+    assert (str(session.seeder.app_data), session.seeder.extra_search_dir) == (str(home / "cache"), [home / "wheels"])
+    assert list((tmp_path / "work").iterdir()) == []
+
+
+def test_override_app_data_expands_user(home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VIRTUALENV_OVERRIDE_APP_DATA", "~/override")
+
+    session: Final[Session] = session_via_cli(["venv"])
+
+    assert str(session.seeder.app_data) == str(home / "override")
+    assert list((tmp_path / "work").iterdir()) == []
+
+
+@pytest.mark.parametrize("folder", [pytest.param("~", id="home"), pytest.param("~/..", id="parent")])
+def test_reset_app_data_preserves_home(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folder: str
+) -> None:
+    config_file: Final[Path] = tmp_path / "conf.ini"
+    config_file.write_text(f"[virtualenv]\napp_data = {folder}\n", encoding="utf-8")
+    monkeypatch.setenv("VIRTUALENV_CONFIG_FILE", str(config_file))
+    (sentinel := home / "keep.txt").write_text("keep", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="refusing to delete the home directory"):
+        session_via_cli(["--reset-app-data", "venv"])
+
+    assert sentinel.read_text(encoding="utf-8") == "keep"
+
+
+@pytest.mark.skipif(not fs_supports_symlink(), reason="symlink is not supported")
+@pytest.mark.parametrize("folder", [pytest.param("~", id="target"), pytest.param("~/..", id="parent")])
+def test_reset_app_data_preserves_home_link(home: Path, tmp_path: Path, folder: str) -> None:
+    home.rename(target := tmp_path / "storage")
+    home.parent.rename(users := tmp_path / "profiles")
+    home.parent.symlink_to(users, target_is_directory=True)
+    home.symlink_to(target, target_is_directory=True)
+
+    with pytest.raises(RuntimeError, match="refusing to delete the home directory"):
+        session_via_cli(["--app-data", folder, "--reset-app-data", "venv"])
+
+    assert home.samefile(target)
+
+
+@pytest.mark.usefixtures("home")
+def test_named_user_paths_stay_relative(tmp_path: Path) -> None:
+    work: Final[Path] = tmp_path / "work"
+    (work / "~root" / "wheels").mkdir(parents=True)
+
+    session: Final[Session] = session_via_cli([
+        "venv",
+        "--app-data",
+        "~root/cache",
+        "--extra-search-dir",
+        "~root/wheels",
+    ])
+
+    assert (str(session.seeder.app_data), session.seeder.extra_search_dir) == (
+        str(work / "~root/cache"),
+        [work / "~root/wheels"],
+    )

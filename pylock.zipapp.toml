@@ -304,6 +304,6 @@ cli-project-overrides = [
 
 [tool.nab.validation]
 version = 1
-all-inputs-sha256 = "497bf8b74c342f14e5ca1ef31e7b7e5d420b9941c71ca230fe82751b5659b930"
-selection-inputs-sha256 = "5627de012a7bfceb5be2aa13b197e0206f95a132094b8f3669fe3563fcf3048f"
+all-inputs-sha256 = "542019fbcadf360f51a1da4d324760afd38c414836e171a9016d1c810c6cc24f"
+selection-inputs-sha256 = "acba6b0090dee50440c23af70c1d81b66d80a9ab9e8282b50c305f1b37bb8491"
 contents-sha256 = "89e9289c46dd73c885c5353ac32986460e4bb5561b9334b621d8c125ae159268"

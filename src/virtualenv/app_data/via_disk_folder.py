@@ -105,7 +105,18 @@ class AppDataDiskFolder(AppData):
         return path
 
     def reset(self) -> None:
-        """Discard stored data and restore default cache permissions when needed."""
+        """Discard stored data and restore default cache permissions when needed.
+
+        :raises RuntimeError: if the cache is the home directory or one of its parents
+
+        """
+        home: Final[Path] = Path(os.path.expanduser("~"))
+        # A parent may itself be a link, even when the home directory points outside it.
+        if home.resolve().is_relative_to(self.lock.path) or any(
+            parent.resolve() == self.lock.path for parent in home.parents
+        ):
+            msg: Final[str] = f"refusing to delete the home directory when resetting app data at {self.lock.path}"
+            raise RuntimeError(msg)
         LOGGER.debug("reset app data folder %s", self.lock.path)
         info: os.stat_result | None = None
         if self._private and os.name == "posix":

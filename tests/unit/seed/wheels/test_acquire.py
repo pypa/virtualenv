@@ -159,7 +159,7 @@ def test_download_wheel_skips_local_pip_module(
     monkeypatch.chdir(tmp_path)
     mocker.patch("virtualenv.seed.wheels.acquire.verify_wheel_digest", autospec=True)
     embedded: Final[Wheel | None] = get_embed_wheel("pip", for_py_version)
-    env: Final[dict[str, str]] = {**os.environ, "PIP_NO_INDEX": "1", "PIP_FIND_LINKS": str(BUNDLE_FOLDER)}
+    env: Final[dict[str, str]] = {**os.environ, "PIP_NO_INDEX": "1", "PIP_FIND_LINKS": BUNDLE_FOLDER.as_uri()}
 
     result: Final[Wheel] = download_wheel(
         "pip", f"=={embedded.version}", for_py_version, [], session_app_data, tmp_path / "house", env

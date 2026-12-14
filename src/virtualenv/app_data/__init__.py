@@ -2,6 +2,7 @@ from __future__ import annotations
 
 __lazy_modules__ = [
     "argparse",
+    "virtualenv.util.path",
     f"{__spec__.parent}.cache_migration",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
     f"{__spec__.parent}.na",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
     f"{__spec__.parent}.read_only",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
@@ -14,6 +15,8 @@ import os
 from argparse import ArgumentTypeError
 from stat import S_IMODE, S_IRWXG, S_IRWXO, S_ISGID
 from typing import TYPE_CHECKING, Final
+
+from virtualenv.util.path import expand_home
 
 from .cache_migration import cache_dir_with_migration, make_private_dirs
 from .na import AppDataDisabled
@@ -64,7 +67,7 @@ def make_app_data(folder: str | None, *, read_only: bool, env: Mapping[str, str]
         # and --reset-app-data would delete it
         msg: Final[str] = f"app data folder {folder!r} must not be empty or whitespace"
         raise ArgumentTypeError(msg)
-    folder = os.path.abspath(folder)
+    folder = os.path.abspath(expand_home(folder))
 
     if (not_a_dir := _app_data_for_non_directory(folder, explicit=explicit, read_only=read_only)) is not None:
         return not_a_dir

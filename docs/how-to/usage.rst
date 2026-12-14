@@ -133,7 +133,7 @@ Activate the environment to modify your shell's PATH and environment variables.
 
     .. note::
 
-       If you encounter an execution policy error, run ``Set-ExecutionPolicy RemoteSigned`` to allow local scripts.
+       If your execution policy blocks ``Activate.ps1``, you can :ref:`run Python directly <use-without-activation>`.
 
     The path used to reach ``Activate.ps1`` cannot contain the ``PATH`` separator (``;`` on Windows, ``:`` on POSIX),
     including in a symlink name. Use a different path if activation reports this error.
@@ -165,6 +165,8 @@ Exit the virtual environment:
 
     $ deactivate
 
+.. _use-without-activation:
+
 Use without activation
 ======================
 
@@ -174,6 +176,13 @@ Use the environment without activating it by calling executables with their full
 
     $ venv/bin/python script.py
     $ venv/bin/pip install package
+
+In Windows PowerShell:
+
+.. code-block:: powershell
+
+    .\venv\Scripts\python.exe script.py
+    .\venv\Scripts\python.exe -m pip install package
 
 ``python``, ``python3`` and the versioned name reach the same interpreter, and on Windows the executables live in
 ``venv\Scripts`` under ``.exe`` names. Reach for ``pythonw.exe`` there when you want a process without a console window.
@@ -268,7 +277,9 @@ Derive configuration keys from command-line options by stripping leading ``-`` a
     python = /opt/python-3.14/bin/python
 
 Values are not interpolated, so a ``%`` needs no escaping and references such as ``%APPDATA%`` or ``%(name)s`` are kept
-as written.
+as written. In ``app_data`` and ``extra_search_dir``, paths such as ``~/cache`` and ``~/wheels`` start in your home
+directory. This also applies to environment variables and quoted command-line arguments. Use ``./~/cache`` for a literal
+``~`` directory. Names such as ``~guest`` stay literal.
 
 Multi-value options
 ===================
@@ -320,7 +331,9 @@ Use ``--app-data`` for an explicit cache location:
 
 An empty or whitespace-only ``--app-data`` value is an error, as is a whitespace-only ``VIRTUALENV_APP_DATA``. Check
 shell variables before using ``--app-data "$CACHE"``, especially with ``--reset-app-data``, which deletes the selected
-cache. An empty ``VIRTUALENV_APP_DATA`` or a blank ``VIRTUALENV_OVERRIDE_APP_DATA`` is treated as unset.
+cache. The reset fails if the cache is your home directory or one of its parents.
+
+An empty ``VIRTUALENV_APP_DATA`` or a blank ``VIRTUALENV_OVERRIDE_APP_DATA`` is treated as unset.
 
 A ``--app-data`` path that exists but is not a directory is an error. When ``VIRTUALENV_OVERRIDE_APP_DATA`` or the
 default cache names such a path, writable runs warn and use temporary app-data, while read-only runs fail.
