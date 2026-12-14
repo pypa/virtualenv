@@ -9,14 +9,16 @@ __lazy_modules__ = [
     "packaging.specifiers",
     "packaging.version",
     "zipfile",
+    "zlib",
 ]
 
 import hashlib
 import logging
+import zlib
 from email.parser import HeaderParser
 from operator import attrgetter
 from typing import TYPE_CHECKING, Final
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion
@@ -139,8 +141,12 @@ class Wheel:
 
         """
         name = f"{self.distribution}-{self.version}.dist-info/METADATA"
-        with ZipFile(str(self.path), "r") as zip_file:
-            requires = HeaderParser().parsestr(zip_file.read(name).decode("utf-8")).get("Requires-Python")
+        try:
+            with ZipFile(str(self.path), "r") as zip_file:
+                requires = HeaderParser().parsestr(zip_file.read(name).decode("utf-8")).get("Requires-Python")
+        except (BadZipFile, EOFError, KeyError, OSError, RuntimeError, UnicodeDecodeError, zlib.error) as exception:
+            _LOGGER.warning("skip %s, cannot read wheel metadata: %r", self.path, exception)
+            return False
         if requires is None:
             return True
         try:

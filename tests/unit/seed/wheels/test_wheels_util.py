@@ -109,6 +109,45 @@ def test_discover_wheels_skips_unparsable_version(tmp_path: Path, pip_wheel: Cal
     assert [wheel.version for wheel in discover_wheels(tmp_path, "pip", None, "3.12")] == ["1.0"]
 
 
+def test_discover_wheels_skips_corrupt(
+    tmp_path: Path, pip_wheel: Callable[[str, str], Wheel], caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "pip-2.0-py3-none-any.whl"
+    path.write_bytes(b"not a zip")
+    pip_wheel("", "1.0")
+
+    assert [wheel.version for wheel in discover_wheels(tmp_path, "pip", None, "3.12")] == ["1.0"]
+    assert f"skip {path}" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "member",
+    [pytest.param("pip/__init__.py", id="missing"), pytest.param("pip-2.0.dist-info/METADATA", id="invalid-utf8")],
+)
+def test_discover_wheels_skips_unreadable_metadata(
+    tmp_path: Path, pip_wheel: Callable[[str, str], Wheel], member: str
+) -> None:
+    with zipfile.ZipFile(tmp_path / "pip-2.0-py3-none-any.whl", "w") as zip_file:
+        zip_file.writestr(member, b"\xff")
+    pip_wheel("", "1.0")
+
+    assert [wheel.version for wheel in discover_wheels(tmp_path, "pip", None, "3.12")] == ["1.0"]
+
+
+def test_discover_wheels_skips_corrupt_deflate(tmp_path: Path, pip_wheel: Callable[[str, str], Wheel]) -> None:
+    path = tmp_path / "pip-2.0-py3-none-any.whl"
+    member = "pip-2.0.dist-info/METADATA"
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(member, "Name: pip")
+    # Set the reserved block type in the first byte of the compressed stream.
+    data = bytearray(path.read_bytes())
+    data[data.index(member.encode()) + len(member)] = 0xFF
+    path.write_bytes(data)
+    pip_wheel("", "1.0")
+
+    assert [wheel.version for wheel in discover_wheels(tmp_path, "pip", None, "3.12")] == ["1.0"]
+
+
 def test_from_path_rejects_unparsable_version(tmp_path: Path) -> None:
     assert Wheel.from_path(tmp_path / "pip-unparsable-py3-none-any.whl") is None
 
