@@ -1368,44 +1368,57 @@ def test_reentrant_file_lock_drops_the_store_entry_when_entering_fails(tmp_path:
         assert create_lock.spy_return is not failed
 
 
-def test_reentrant_file_lock_nested_context_manager(tmp_path: Path, mocker: MockerFixture) -> None:
+def test_reentrant_file_lock_nested_context_manager(tmp_path: Path) -> None:
     lock = ReentrantFileLock(tmp_path)
-    create_lock = mocker.spy(lock, "_create_lock")
-
-    def acquire_from_another_thread() -> None:
-        counted_lock.acquire(timeout=0.05)
-        counted_lock.release()
-
-    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-        with lock:
-            with lock:
-                counted_lock = create_lock.spy_return
-            # Exiting the inner context must keep the outer context protected.
-            with pytest.raises(Timeout):
-                executor.submit(acquire_from_another_thread).result(timeout=5)
-        executor.submit(acquire_from_another_thread).result(timeout=5)
-
+    other = FileLock(tmp_path / ".lock", timeout=0)
     with lock:
-        assert create_lock.spy_return is not counted_lock
+        with lock, pytest.raises(Timeout):
+            other.acquire()
+        with pytest.raises(Timeout):
+            other.acquire()
+    with other:
+        assert other.is_locked
+
+
+def test_reentrant_file_lock_drops_abandoned_entries(tmp_path: Path, collect_garbage: Callable[[], None]) -> None:
+    lock = ReentrantFileLock(tmp_path)
+    stack = ExitStack()
+    stack.enter_context(lock)
+    stack.enter_context(lock)
+    del stack, lock
+    collect_garbage()
+
+    with FileLock(tmp_path / ".lock", timeout=0) as other:
+        assert other.is_locked
+
+
+def test_reentrant_file_lock_discarded_by_another_thread(tmp_path: Path) -> None:
+    with ReentrantFileLock(tmp_path):
+        abandoned = [ExitStack()]
+        abandoned[0].enter_context(ReentrantFileLock(tmp_path))
+
+        worker = threading.Thread(target=abandoned.clear, daemon=True)
+        worker.start()
+        worker.join(timeout=5)
+        assert not worker.is_alive()
 
 
 def test_reentrant_file_lock_drops_the_store_entry_when_release_fails(tmp_path: Path, mocker: MockerFixture) -> None:
     lock = ReentrantFileLock(tmp_path)
-    create_lock = mocker.spy(lock, "_create_lock")
+    release = FileLock.release
 
-    def failing_release(counted: FileLock) -> None:
-        counted.release()
+    def failing_release(counted: FileLock, *, force: bool) -> None:
+        release(counted, force=force)
         msg = "release failed"
         raise OSError(msg)
 
-    failing = mocker.patch.object(lock, "_release", side_effect=failing_release)
+    failing = mocker.patch.object(FileLock, "release", autospec=True, side_effect=failing_release)
     with pytest.raises(OSError, match="release failed"), lock:
         pass
-    failed = create_lock.spy_return
     mocker.stop(failing)
 
-    with lock:
-        assert create_lock.spy_return is not failed
+    with FileLock(tmp_path / ".lock", timeout=0), ExitStack() as stack, pytest.raises(Timeout):
+        stack.enter_context(lock.lock_for_key("", no_block=True))
 
 
 def test_default_app_data_dir_override_env_var(tmp_path: Path) -> None:

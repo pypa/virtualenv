@@ -82,7 +82,7 @@ class PathLockBase(ABC):
 
 
 class ReentrantFileLock(PathLockBase):
-    """Folder lock whose per-key locks the same thread may take again, with the folder path as its path.
+    """The same thread can take the folder lock or any of its per-key locks more than once.
 
     :param folder: the folder to lock
 
@@ -223,7 +223,7 @@ class _CountedFileLock(FileLock):
     def release(self, force: bool = False) -> None:  # ruff:ignore[boolean-default-value-positional-argument]
         with self.thread_safe:
             if self.count > 0:
-                if self.count == 1:
+                if self.count == 1 or force:
                     super().release(force=force)
                 self.count -= 1
                 # Each acquire takes the RLock, including recursive acquisitions.
