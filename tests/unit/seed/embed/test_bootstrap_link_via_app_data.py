@@ -5,7 +5,6 @@ import csv
 import errno
 import hashlib
 import io
-import json
 import logging
 import os
 import shlex
@@ -46,6 +45,7 @@ if TYPE_CHECKING:
     from pytest_mock import MockerFixture, MockType, SpyType
 
     from virtualenv.run.session import Session
+    from virtualenv.util.lock import PathLockBase
 
 _SCRIPTS_DIR: Final[str] = "Scripts" if os.name == "nt" else "bin"
 _PIP_EXE: Final[str] = "pip.exe" if os.name == "nt" else "pip"
@@ -601,7 +601,7 @@ def test_seed_package_installs_do_not_overlap(tmp_path: Path, mocker: MockerFixt
     overlap: Final[Barrier] = Barrier(2)
     concurrent: Final[list[CopyPipInstall]] = []
 
-    def build_image(*_args: object) -> None:
+    def build_image(*_args: PathLockBase | str | PipInstall, **_kwargs: bool) -> None:
         ready.wait(timeout=5)
 
     def install(installer: CopyPipInstall, _version_info: tuple[int, ...]) -> None:
@@ -1236,6 +1236,7 @@ def test_read_only_app_data_refuses_wheel_download(
                 "",
                 str(tmp_path / "env"),
             ],
+            env={**os.environ, "PIP_INDEX_URL": "https://mirror.example/simple"},
             setup_logging=False,
         )
 
@@ -1244,43 +1245,6 @@ def test_read_only_app_data_refuses_wheel_download(
         (cache / "wheel").exists(),
         seeder == "pip" or "read-only app data does not support writing to the wheel house" in caplog.text,
     ) == (False, False, True)
-
-
-@pytest.mark.parametrize(
-    "updates",
-    [
-        pytest.param({}, id="valid"),
-        pytest.param({"st_mtime": -1}, id="stale-mtime"),
-        pytest.param({"hash": "outdated"}, id="mismatched-hash"),
-        pytest.param({"content": {"invalid": True}}, id="invalid-schema"),
-    ],
-)
-def test_read_only_app_data_keeps_py_info_entry(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    updates: dict[str, int | str | dict[str, bool]],
-) -> None:
-    cache: Final[Path] = tmp_path / "cache"
-    exe_path: Final[Path] = Path(sys.executable).absolute()
-    exe_key: Final[tuple[Path, str | None]] = (exe_path, None)
-    monkeypatch.delitem(cached_py_info._CACHE, exe_key, raising=False)  # ruff:ignore[private-member-access]  # disk cache
-    cli_run(["--app-data", str(cache), "--no-seed", "--activators", "", str(tmp_path / "warm")], setup_logging=False)
-    py_info_file: Final[Path] = ReadOnlyAppData(str(cache)).py_info(exe_path).file
-    updated_content: Final[str] = json.dumps({**json.loads(py_info_file.read_text(encoding="utf-8")), **updates})
-    py_info_file.write_text(updated_content, encoding="utf-8")
-    before: Final[list[Path]] = sorted(cache.rglob("*"))
-    cached_py_info._CACHE.pop(exe_key, None)  # ruff:ignore[private-member-access]  # read disk cache on next run
-
-    session: Final[Session] = cli_run(
-        ["--read-only-app-data", "--app-data", str(cache), "--no-seed", "--activators", "", str(tmp_path / "env")],
-        setup_logging=False,
-    )
-
-    assert (
-        session.creator.exe.is_file(),
-        py_info_file.read_text(encoding="utf-8"),
-        sorted(cache.rglob("*")),
-    ) == (True, updated_content, before)
 
 
 @pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="directory permissions that bind the current user")

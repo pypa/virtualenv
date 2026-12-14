@@ -359,10 +359,10 @@ builds the changelog in a job with no credentials, from tools that a hash-pinned
 release App token to create the signed release commit and tag through the GitHub API. The commit takes only
 `docs/changelog.rst` from the first job. PyPI uploads use trusted publishing (S1). In the tool, the app-data seeder
 [marks the extracted wheel image read-only][src-symlink] when it links packages by symlink. With
-[`--read-only-app-data`][cli-read-only-app-data], the [read-only store][src-read-only] and
-[app-data seeder][src-via-app-data] refuse wheel-house creation, wheel downloads, missing wheel image builds, missing
-zipapp extractions and deleting cached interpreter metadata; [test_read_only.py][tests-read-only] and
-[test_bootstrap_link_via_app_data.py][tests-app-data] check each path.
+[`--read-only-app-data`][cli-read-only-app-data], the [read-only store][src-read-only] blocks downloads and keeps stale
+interpreter records. The [app-data seeder][src-via-app-data] requires an existing wheel image. The
+[store tests][tests-read-only] cover interpreter records and zipapp extraction, and the [seeder tests][tests-app-data]
+cover downloads and image reuse.
 
 virtualenv uses fail-safe defaults on the network and in the batch activator. If the TLS handshake with the PyPI
 metadata API fails, virtualenv does not retry without verification; the unverified fallback needs the

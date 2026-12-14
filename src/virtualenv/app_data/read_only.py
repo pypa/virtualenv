@@ -3,7 +3,6 @@ from __future__ import annotations
 __lazy_modules__ = ["virtualenv.util.lock"]
 
 import os.path
-from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 from virtualenv.util.lock import NoOpFileLock
@@ -11,7 +10,6 @@ from virtualenv.util.lock import NoOpFileLock
 from .via_disk_folder import AppDataDiskFolder, PyInfoStoreDisk
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
     from pathlib import Path
     from typing import NoReturn
 
@@ -57,25 +55,6 @@ class ReadOnlyAppData(AppDataDiskFolder):
         """
         msg = "read-only app data does not support reset"
         raise RuntimeError(msg)
-
-    @contextmanager
-    def extract(self, path: Path, to_folder: Path | Callable[[], Path] | None) -> Generator[Path]:
-        """Return a previously extracted file without writing to the read-only folder.
-
-        :param path: the file to locate
-        :param to_folder: the folder holding the extracted file (or a callable returning it), ``None`` for the default
-            ``unzip`` folder
-
-        :raises RuntimeError: when the extracted file does not exist
-
-        :yields: the path of the extracted file
-
-        """
-        dest = self._extract_root(to_folder).path / path.name
-        if not dest.exists():
-            msg = f"read-only app data does not contain extracted file {dest}"
-            raise RuntimeError(msg)
-        yield dest
 
     def py_info_clear(self) -> None:
         """Refuse to clear the python info, since the folder is read-only.

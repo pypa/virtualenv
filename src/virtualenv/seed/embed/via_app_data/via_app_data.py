@@ -122,7 +122,12 @@ class FromAppData(BaseEmbed):
                         creator.interpreter.version_release_str, Path(installer_class.__name__) / wheel.sha256
                     )
                     installer = installer_class(wheel.path, creator, wheel_img)
-                    self._prepare_wheel_image(wheel_img, installer)
+                    _build_wheel_image(
+                        self.app_data.lock / wheel_img.parent,
+                        wheel_img.name,
+                        installer,
+                        read_only=self.app_data.read_only,
+                    )
                     with install_lock:
                         # version_info is a VersionInfo, which install types as a plain tuple
                         installer.install(creator.interpreter.version_info)  # ty: ignore[invalid-argument-type]
@@ -205,14 +210,6 @@ class FromAppData(BaseEmbed):
             return SymlinkPipInstall
         return CopyPipInstall
 
-    def _prepare_wheel_image(self, wheel_img: Path, installer: PipInstall) -> None:
-        if self.app_data.read_only:
-            if not installer.has_image():
-                msg = f"read-only app data does not contain wheel image at {wheel_img}"
-                raise RuntimeError(msg)
-            return
-        _build_wheel_image(self.app_data.lock / wheel_img.parent, wheel_img.name, installer)
-
     def _run_workers(self, work: Iterable[Callable[[], None]]) -> None:
         with ThreadPoolExecutor() as executor:
             workers: list[_SeedWorker] = []
@@ -246,9 +243,12 @@ class FromAppData(BaseEmbed):
                     self._exit_on_interrupt(130)
 
 
-def _build_wheel_image(parent: PathLockBase, name: str, installer: PipInstall) -> None:
+def _build_wheel_image(parent: PathLockBase, name: str, installer: PipInstall, *, read_only: bool) -> None:
     with parent.non_reentrant_lock_for_key(name):
         if not installer.has_image():
+            if read_only:
+                msg = f"read-only app data does not contain wheel image at {parent.path / name}"
+                raise RuntimeError(msg)
             installer.build_image()
 
 
