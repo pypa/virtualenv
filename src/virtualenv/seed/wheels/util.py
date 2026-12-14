@@ -9,10 +9,12 @@ __lazy_modules__ = [
     "packaging.specifiers",
     "packaging.version",
     "zipfile",
+    "zlib",
 ]
 
 import hashlib
 import logging
+import zlib
 from email.parser import HeaderParser
 from operator import attrgetter
 from typing import TYPE_CHECKING, Final
@@ -142,9 +144,8 @@ class Wheel:
         try:
             with ZipFile(str(self.path), "r") as zip_file:
                 requires = HeaderParser().parsestr(zip_file.read(name).decode("utf-8")).get("Requires-Python")
-        except (BadZipFile, KeyError, OSError, UnicodeError) as exception:
-            # skip an unreadable wheel as pip does, rather than abort seeding on a corrupt file in a search folder
-            _LOGGER.warning("skip %s, its metadata cannot be read because %r", self.path, exception)
+        except (BadZipFile, EOFError, KeyError, OSError, RuntimeError, UnicodeDecodeError, zlib.error) as exception:
+            _LOGGER.warning("skip %s, cannot read wheel metadata: %r", self.path, exception)
             return False
         if requires is None:
             return True

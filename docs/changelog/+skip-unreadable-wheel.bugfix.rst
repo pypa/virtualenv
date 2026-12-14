@@ -1,2 +1,2 @@
-A corrupt or otherwise unreadable wheel in a search folder is now skipped with a warning when selecting a seed wheel,
-instead of aborting seeding with a ``BadZipFile`` or ``KeyError``.
+Skip wheels with unreadable metadata in ``--extra-search-dir``. virtualenv warns about the file and keeps looking for a
+compatible wheel.

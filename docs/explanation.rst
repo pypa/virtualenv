@@ -454,7 +454,8 @@ Both seeding methods require wheel files for the seed packages. virtualenv acqui
 
 **Extra search directories**
     Users can specify additional directories containing wheels using the ``--extra-search-dir`` flag. This is useful in
-    air-gapped environments or when using custom package builds.
+    air-gapped environments or when using custom package builds. If virtualenv cannot read a wheel's metadata, it warns
+    about that file and keeps searching.
 
 **PyPI download**
     If no suitable wheel is found in the above locations, or if the ``--download`` flag is set, virtualenv will use pip
