@@ -10,7 +10,7 @@ from abc import ABC, abstractmethod
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from threading import Lock, RLock
-from typing import TYPE_CHECKING, Final, cast
+from typing import TYPE_CHECKING, Final
 
 from filelock import FileLock, Timeout
 
@@ -82,19 +82,19 @@ class PathLockBase(ABC):
 
 
 class ReentrantFileLock(PathLockBase):
-    """Folder lock whose per-key locks the same thread may take again, with the folder path as its path.
+    """The same thread can take the folder lock or any of its per-key locks more than once.
 
     :param folder: the folder to lock
 
     """
 
     def __init__(self, folder: str | Path) -> None:
+        self._locks: list[_CountedFileLock] = []
         super().__init__(folder)
-        self._lock: _CountedFileLock | None = None
 
     def __del__(self) -> None:
-        if self._lock is not None:
-            self._del_lock(self._lock)
+        while self._locks:
+            self._del_lock(self._locks.pop())
 
     @staticmethod
     def _del_lock(lock: _CountedFileLock) -> None:
@@ -111,7 +111,7 @@ class ReentrantFileLock(PathLockBase):
         except BaseException:
             self._del_lock(lock)
             raise
-        self._lock = lock
+        self._locks.append(lock)
 
     def _create_lock(self, name: str = "") -> _CountedFileLock:
         lock_file = str(self.path / f"{name}.lock")
@@ -142,11 +142,11 @@ class ReentrantFileLock(PathLockBase):
     def __exit__(
         self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: TracebackType | None
     ) -> None:
-        # _lock is set by __enter__, so it is not None when __exit__ runs
-        lock = cast("_CountedFileLock", self._lock)
-        self._lock = None
-        self._release(lock)
-        self._del_lock(lock)
+        lock = self._locks.pop()
+        try:
+            self._release(lock)
+        finally:
+            self._del_lock(lock)
 
     @staticmethod
     def _release(lock: _CountedFileLock) -> None:
@@ -221,6 +221,10 @@ class _CountedFileLock(FileLock):
 
     # force is a flag of the lock API, callers set it by keyword
     def release(self, force: bool = False) -> None:  # ruff:ignore[boolean-default-value-positional-argument]
+        # filelock can finalize an abandoned lock on a thread that cannot take the owner's RLock.
+        if force:
+            super().release(force=True)
+            return
         with self.thread_safe:
             if self.count > 0:
                 if self.count == 1:
