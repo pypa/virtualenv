@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
-from hatchling.builders.wheel import WheelBuilder
+from python_sbom_backend import hatchling
 
 _ROOT: Final[Path] = Path(__file__).parents[2]
 _EMBED: Final[str] = "virtualenv/seed/wheels/embed"
@@ -190,7 +190,6 @@ def wheel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("SOURCE_DATE_EPOCH", raising=False)
     project = tmp_path / "project"
     shutil.copytree(_ROOT / "tasks", project / "tasks", ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copyfile(_ROOT / "hatch_build.py", project / "hatch_build.py")
     (project / "LICENSE").write_text("Copyright (c) example\n", encoding="utf-8")
     (embed := project / "src" / _EMBED).mkdir(parents=True)
     (project / "src" / "virtualenv" / "__init__.py").write_text("", encoding="utf-8")
@@ -211,9 +210,6 @@ urls.Source = "https://github.com/pypa/virtualenv"
 [tool.hatch.build.targets.wheel]
 packages = ["src/virtualenv"]
 
-[tool.hatch.build.hooks.custom]
-path = "hatch_build.py"
-
 [tool.python-sbom]
 supplier = { name = "Python Packaging Authority", url = ["https://www.pypa.io"] }
 bundled-wheels = ["src/virtualenv/seed/wheels/embed/*.whl"]
@@ -221,9 +217,10 @@ content-provider = "tasks.sbom_content:VirtualenvContent"
 """,
         encoding="utf-8",
     )
-    builder: Final[WheelBuilder] = WheelBuilder(str(project))
-    (built,) = builder.build(directory=str(tmp_path / "dist"), versions=["standard"])
-    return Path(built)
+    with monkeypatch.context() as patch:
+        patch.chdir(project)
+        dist = tmp_path / "dist"
+        return dist / hatchling.build_wheel(str(dist))
 
 
 def write_pip_wheel(target: Path | BytesIO, metadata: str) -> None:
