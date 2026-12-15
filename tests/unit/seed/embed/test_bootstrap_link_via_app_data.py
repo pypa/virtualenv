@@ -2154,3 +2154,21 @@ def test_seed_worker_error_reaches_caller(tmp_path: Path, mocker: MockerFixture)
 
     with pytest.raises(TypeError, match="logging"):
         cli_run([str(tmp_path / "env"), "--no-periodic-update", "--no-setuptools"])
+
+
+def test_copy_pip_install_records_pycache_pyc_paths(tmp_path: Path, no_seed_session: Session) -> None:
+    bundled: Final[Path] = BUNDLE_FOLDER / BUNDLE_SUPPORT[no_seed_session.interpreter.version_release_str]["pip"]
+    image: Final[Path] = tmp_path / "image" / "CopyPipInstall" / bundled.stem
+    installer: Final[CopyPipInstall] = CopyPipInstall(bundled, no_seed_session.creator, image)
+    installer.build_image()
+    installer.install(no_seed_session.interpreter.version_info)
+
+    dist_info: Final[Path] = next(no_seed_session.creator.purelib.glob("pip-*.dist-info"))
+    with (dist_info / "RECORD").open(encoding="utf-8", newline="") as stream:
+        pyc_paths: Final[list[Path]] = [Path(row[0]) for row in csv.reader(stream) if row[0].endswith(".pyc")]
+
+    assert pyc_paths
+    assert all(path.parent.name == "__pycache__" for path in pyc_paths)
+    version = no_seed_session.interpreter.version_info
+    tag: Final[str] = f"{no_seed_session.interpreter.implementation.lower()}-{version.major}{version.minor}"
+    assert Path(f"pip/__pycache__/__init__.{tag}.pyc") in pyc_paths
