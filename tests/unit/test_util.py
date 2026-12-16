@@ -1938,11 +1938,11 @@ def test_linked_cache_migration_replaces_target_link(tmp_path: Path, mocker: Moc
 
 
 @pytest.mark.parametrize(
-    ("rollback_error", "cleanup_error", "retry_index"),
+    ("rollback_error", "cleanup_error"),
     [
-        pytest.param(None, None, 1, id="rollback-succeeds"),
-        pytest.param(OSError("permission denied"), None, 1, id="rollback-fails"),
-        pytest.param(None, OSError("permission denied"), 1, id="cleanup-fails"),
+        pytest.param(None, None, id="rollback-succeeds"),
+        pytest.param(OSError("permission denied"), None, id="rollback-fails"),
+        pytest.param(None, OSError("permission denied"), id="cleanup-fails"),
     ],
 )
 def test_cache_dir_nested_migration_failure_selection(
@@ -1950,29 +1950,25 @@ def test_cache_dir_nested_migration_failure_selection(
     mocker: MockerFixture,
     rollback_error: OSError | None,
     cleanup_error: OSError | None,
-    retry_index: int,
 ) -> None:
-    old_dir: Final[Path] = nested_cache_dirs[0]
-    mocker.patch(
-        "virtualenv.app_data.cache_migration.shutil.move",
-        autospec=True,
-        wraps=shutil.move,
-        side_effect=[
-            mocker.DEFAULT,
-            OSError("permission denied"),
-            rollback_error or mocker.DEFAULT,
-            mocker.DEFAULT,
-            mocker.DEFAULT,
-        ],
-    )
-    mocker.patch(
-        "virtualenv.app_data.cache_migration.os.rmdir", autospec=True, wraps=os.rmdir, side_effect=cleanup_error
-    )
+    old_dir, new_dir = nested_cache_dirs
+    move = shutil.move
+    errors = iter((None, OSError("permission denied"), rollback_error))
+
+    def move_with_failure(source: str, target: str) -> str:
+        if (error := next(errors, None)) is not None:
+            raise error
+        return move(source, target)
+
+    mocker.patch("shutil.move", autospec=True, side_effect=move_with_failure)
+    mocker.patch("os.rmdir", autospec=True, side_effect=cleanup_error or os.rmdir)
 
     assert (
         str(make_app_data(None, read_only=False, env={})),
         str(make_app_data(None, read_only=False, env={})),
-    ) == (str(old_dir), str(nested_cache_dirs[retry_index]))
+        (new_dir / "one.txt").read_bytes(),
+        (new_dir / "two.txt").read_bytes(),
+    ) == (str(old_dir), str(new_dir), b"one", b"two")
 
 
 def test_cache_dir_interrupted_migration_resumes(nested_cache_dirs: tuple[Path, Path], mocker: MockerFixture) -> None:
