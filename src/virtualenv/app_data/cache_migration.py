@@ -277,22 +277,6 @@ def _migrate_entries(old_dir: str, new_dir: str, *, nested: bool, keep_config: b
     marker.unlink()
 
 
-def _move_tree(source: str, target: str) -> None:
-    moved_target = (
-        os.path.join(target, os.path.basename(source))
-        if os.path.isdir(target) and not os.path.islink(target)
-        else target
-    )
-    target_existed = os.path.lexists(moved_target)
-    try:
-        shutil.move(source, target)
-    except PermissionError:
-        if not target_existed and not os.path.islink(source) and os.path.isdir(source) and os.path.isdir(moved_target):
-            safe_delete_read_only(pathlib.Path(source))
-            return
-        raise
-
-
 def _move_cache_entry(source: str, target: str) -> bool:
     if not os.path.lexists(target):
         _move_tree(source, target)
@@ -318,6 +302,22 @@ def _move_cache_entry(source: str, target: str) -> bool:
         msg = f"cannot merge app data entry {source} into {target}"
         raise OSError(msg)
     return False
+
+
+def _move_tree(source: str, target: str) -> None:
+    moved_target = (
+        os.path.join(target, os.path.basename(source))
+        if os.path.isdir(target) and not os.path.islink(target)
+        else target
+    )
+    target_existed = os.path.lexists(moved_target)
+    try:
+        shutil.move(source, target)
+    except PermissionError:
+        if not target_existed and not os.path.islink(source) and os.path.isdir(source) and os.path.isdir(moved_target):
+            safe_delete_read_only(pathlib.Path(source))
+            return
+        raise
 
 
 def _restore_nested_entry(entry: str, old_dir: str, new_dir: str) -> bool:
