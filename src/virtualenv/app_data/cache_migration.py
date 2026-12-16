@@ -9,6 +9,7 @@ __lazy_modules__ = [
     "typing",
     "virtualenv.util.home",
     "virtualenv.util.lock",
+    "virtualenv.util.path",
 ]
 
 import logging
@@ -24,6 +25,7 @@ from platformdirs import user_cache_dir, user_data_dir
 
 from virtualenv.util.home import user_dir
 from virtualenv.util.lock import ReentrantFileLock
+from virtualenv.util.path import safe_delete_read_only
 
 _LOGGER: Final[logging.Logger] = logging.getLogger(__name__)
 _MIGRATION_MARKER: Final[str] = ".virtualenv-migration-incomplete"
@@ -275,9 +277,25 @@ def _migrate_entries(old_dir: str, new_dir: str, *, nested: bool, keep_config: b
     marker.unlink()
 
 
+def _move_tree(source: str, target: str) -> None:
+    moved_target = (
+        os.path.join(target, os.path.basename(source))
+        if os.path.isdir(target) and not os.path.islink(target)
+        else target
+    )
+    target_existed = os.path.lexists(moved_target)
+    try:
+        shutil.move(source, target)
+    except PermissionError:
+        if not target_existed and not os.path.islink(source) and os.path.isdir(source) and os.path.isdir(moved_target):
+            safe_delete_read_only(pathlib.Path(source))
+            return
+        raise
+
+
 def _move_cache_entry(source: str, target: str) -> bool:
     if not os.path.lexists(target):
-        shutil.move(source, target)
+        _move_tree(source, target)
         return True
     if os.path.isdir(source) and not os.path.islink(source) and os.path.isdir(target) and not os.path.islink(target):
         for entry in os.listdir(source):
@@ -304,7 +322,7 @@ def _move_cache_entry(source: str, target: str) -> bool:
 
 def _restore_nested_entry(entry: str, old_dir: str, new_dir: str) -> bool:
     try:
-        shutil.move(os.path.join(new_dir, entry), old_dir)
+        _move_tree(os.path.join(new_dir, entry), old_dir)
     except OSError:
         return False
     return True
@@ -338,7 +356,7 @@ def _first_migration(old_dir: str, new_dir: str) -> str:
 
 def _move_cache(old_dir: str, new_dir: str, old_info: os.stat_result) -> None:
     if os.name != "posix":
-        shutil.move(old_dir, new_dir)
+        _move_tree(old_dir, new_dir)
         return
     mode = _migrated_cache_mode(old_info)
     if mode != stat.S_IMODE(old_info.st_mode):
@@ -358,9 +376,9 @@ def _move_cache(old_dir: str, new_dir: str, old_info: os.stat_result) -> None:
             os.rename(staging, new_dir)
         except BaseException:
             with suppress(OSError):
-                shutil.rmtree(staging)
+                safe_delete_read_only(pathlib.Path(staging))
             raise
-        shutil.rmtree(old_dir)
+        safe_delete_read_only(pathlib.Path(old_dir))
 
 
 __all__ = [

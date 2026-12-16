@@ -2524,3 +2524,90 @@ def test_cross_device_cache_copy_interrupted_retries(tmp_path: Path, mocker: Moc
         str(new_dir),
         "cached",
     )
+
+
+def test_cross_device_cache_migration_handles_read_only_wheel_images(tmp_path: Path, mocker: MockerFixture) -> None:
+    old_dir = tmp_path / "data" / "virtualenv"
+    image = old_dir / "wheel" / "3.12" / "image" / "1" / "CopyPipInstall" / "pip"
+    (image / "pkg").mkdir(parents=True)
+    (image / "pkg" / "__init__.py").write_text("# pip\n", encoding="utf-8")
+    make_tree_read_only(image)
+    new_dir = tmp_path / "cache" / "virtualenv"
+    mocker.patch("virtualenv.app_data.cache_migration.user_cache_dir", autospec=True, return_value=str(new_dir))
+    mocker.patch("virtualenv.app_data.cache_migration.user_data_dir", autospec=True, return_value=str(old_dir))
+    _fail_cross_device_rename(mocker, old_dir)
+
+    try:
+        app_data = make_app_data(None, read_only=False, env={})
+        migrated_file = new_dir / "wheel" / "3.12" / "image" / "1" / "CopyPipInstall" / "pip" / "pkg" / "__init__.py"
+        assert (str(app_data), old_dir.exists(), migrated_file.read_text(encoding="utf-8")) == (
+            str(new_dir),
+            False,
+            "# pip\n",
+        )
+    finally:
+        for path in (old_dir, new_dir):
+            if path.exists():
+                safe_delete_read_only(path)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX rename across devices")
+def test_cross_device_cache_migration_cleans_read_only_staging_on_rename_error(
+    tmp_path: Path, mocker: MockerFixture
+) -> None:
+    old_dir = tmp_path / "data" / "virtualenv"
+    image = old_dir / "wheel" / "3.12" / "image" / "1" / "CopyPipInstall" / "pip"
+    (image / "pkg").mkdir(parents=True)
+    (image / "pkg" / "__init__.py").write_text("# pip\n", encoding="utf-8")
+    make_tree_read_only(image)
+    new_dir = tmp_path / "cache" / "virtualenv"
+    mocker.patch("virtualenv.app_data.cache_migration.user_cache_dir", autospec=True, return_value=str(new_dir))
+    mocker.patch("virtualenv.app_data.cache_migration.user_data_dir", autospec=True, return_value=str(old_dir))
+    real_rename = os.rename
+
+    def fail_renames(source: str | os.PathLike[str], target: str | os.PathLike[str]) -> None:
+        if Path(target) == new_dir:
+            raise OSError(EXDEV, "cross-device")
+        real_rename(source, target)
+
+    mocker.patch("virtualenv.app_data.cache_migration.os.rename", autospec=True, side_effect=fail_renames)
+
+    try:
+        app_data = make_app_data(None, read_only=False, env={})
+        assert (str(app_data), new_dir.exists(), list(new_dir.parent.glob(".virtualenv-migration-*"))) == (
+            str(old_dir),
+            False,
+            [],
+        )
+    finally:
+        for path in (old_dir, new_dir, *new_dir.parent.glob(".virtualenv-migration-*")):
+            if path.exists():
+                safe_delete_read_only(path)
+
+
+def test_config_migration_cross_device_handles_read_only_wheel_images(tmp_path: Path, mocker: MockerFixture) -> None:
+    old_dir = tmp_path / "data" / "virtualenv"
+    image = old_dir / "wheel" / "3.12" / "image" / "1" / "CopyPipInstall" / "pip"
+    (image / "pkg").mkdir(parents=True)
+    (image / "pkg" / "__init__.py").write_text("# pip\n", encoding="utf-8")
+    (old_dir / "virtualenv.ini").write_text("[virtualenv]\n", encoding="utf-8")
+    make_tree_read_only(image)
+    new_dir = tmp_path / "cache" / "virtualenv"
+    mocker.patch("virtualenv.app_data.cache_migration.user_cache_dir", autospec=True, return_value=str(new_dir))
+    mocker.patch("virtualenv.app_data.cache_migration.user_data_dir", autospec=True, return_value=str(old_dir))
+    _fail_cross_device_rename(mocker, old_dir / "wheel")
+
+    try:
+        app_data = make_app_data(None, read_only=False, env={})
+        migrated_file = new_dir / "wheel" / "3.12" / "image" / "1" / "CopyPipInstall" / "pip" / "pkg" / "__init__.py"
+        assert (
+            type(app_data) is AppDataDiskFolder,
+            str(app_data),
+            (old_dir / "wheel").exists(),
+            (old_dir / "virtualenv.ini").exists(),
+            migrated_file.read_text(encoding="utf-8"),
+        ) == (True, str(new_dir), False, True, "# pip\n")
+    finally:
+        for path in (old_dir, new_dir):
+            if path.exists():
+                safe_delete_read_only(path)
