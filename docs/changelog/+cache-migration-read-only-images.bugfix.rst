@@ -1,2 +1,1 @@
-Use ``safe_delete_read_only`` during cross-device app-data migration so read-only cached wheel images do not fail with
-``PermissionError`` - by :user:`arod19`.
+Move read-only wheel images to the new cache even when it is on another filesystem.

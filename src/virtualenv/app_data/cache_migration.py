@@ -19,6 +19,7 @@ import shutil
 import stat
 import tempfile
 from contextlib import suppress
+from errno import EXDEV
 from typing import Final
 
 from platformdirs import user_cache_dir, user_data_dir
@@ -279,7 +280,7 @@ def _migrate_entries(old_dir: str, new_dir: str, *, nested: bool, keep_config: b
 
 def _move_cache_entry(source: str, target: str) -> bool:
     if not os.path.lexists(target):
-        _move_tree(source, target)
+        _move_cache(source, target)
         return True
     if os.path.isdir(source) and not os.path.islink(source) and os.path.isdir(target) and not os.path.islink(target):
         for entry in os.listdir(source):
@@ -304,25 +305,47 @@ def _move_cache_entry(source: str, target: str) -> bool:
     return False
 
 
-def _move_tree(source: str, target: str) -> None:
-    moved_target = (
-        os.path.join(target, os.path.basename(source))
-        if os.path.isdir(target) and not os.path.islink(target)
-        else target
-    )
-    target_existed = os.path.lexists(moved_target)
+def _move_cache(old_dir: str, new_dir: str, old_info: os.stat_result | None = None) -> None:
+    _set_cache_mode(old_dir, old_info)
+    if os.path.islink(old_dir) or not os.path.isdir(old_dir):
+        shutil.move(old_dir, new_dir)
+        return
     try:
-        shutil.move(source, target)
-    except PermissionError:
-        if not target_existed and not os.path.islink(source) and os.path.isdir(source) and os.path.isdir(moved_target):
-            safe_delete_read_only(pathlib.Path(source))
-            return
+        os.rename(old_dir, new_dir)
+    except OSError as exception:
+        if exception.errno != EXDEV:
+            raise
+        _copy_across_devices(old_dir, new_dir, old_info)
+
+
+def _set_cache_mode(folder: str, old_info: os.stat_result | None) -> None:
+    if old_info is not None:
+        _set_mode(folder, _migrated_cache_mode(old_info))
+
+
+def _copy_across_devices(old_dir: str, new_dir: str, old_info: os.stat_result | None) -> None:
+    # A failed copy can leave a directory behind, so publish only complete images.
+    staging = tempfile.mkdtemp(prefix=".virtualenv-migration-", dir=os.path.dirname(new_dir))
+    group = old_info.st_gid if old_info is not None and old_info.st_mode & stat.S_ISGID else None
+    try:
+        if group is not None and os.stat(staging).st_gid != group:
+            os.chown(staging, -1, group)
+        shutil.copytree(old_dir, staging, symlinks=True, dirs_exist_ok=True)
+        _set_cache_mode(staging, old_info)
+        os.rename(staging, new_dir)
+    except BaseException:
+        with suppress(OSError):
+            safe_delete_read_only(pathlib.Path(staging))
         raise
+    safe_delete_read_only(pathlib.Path(old_dir))
 
 
 def _restore_nested_entry(entry: str, old_dir: str, new_dir: str) -> bool:
     try:
-        _move_tree(os.path.join(new_dir, entry), old_dir)
+        target = os.path.join(old_dir, entry)
+        if os.path.lexists(target):
+            return False
+        _move_cache(os.path.join(new_dir, entry), target)
     except OSError:
         return False
     return True
@@ -345,40 +368,13 @@ def _first_migration(old_dir: str, new_dir: str) -> str:
         # A lock inside the legacy directory would move along with it.
         with ReentrantFileLock(os.path.dirname(new_dir)).lock_for_key(_CONFIG_MIGRATION_LOCK):
             if not os.path.isdir(new_dir):
-                _move_cache(old_dir, new_dir, old_info)
+                _move_cache(old_dir, new_dir, old_info if os.name == "posix" else None)
     except OSError as exception:
         if os.path.isdir(new_dir) and not os.path.isdir(old_dir):
             return new_dir
         _LOGGER.warning("could not migrate app data from %s to %s: %r, using old location", old_dir, new_dir, exception)
         return old_dir
     return new_dir
-
-
-def _move_cache(old_dir: str, new_dir: str, old_info: os.stat_result) -> None:
-    if os.name != "posix":
-        _move_tree(old_dir, new_dir)
-        return
-    mode = _migrated_cache_mode(old_info)
-    if mode != stat.S_IMODE(old_info.st_mode):
-        os.chmod(old_dir, mode)
-    if os.path.islink(old_dir):
-        shutil.move(old_dir, new_dir)
-        return
-    try:
-        os.rename(old_dir, new_dir)
-    except OSError:
-        staging = tempfile.mkdtemp(prefix=".virtualenv-migration-", dir=os.path.dirname(new_dir))
-        try:
-            if old_info.st_mode & stat.S_ISGID and os.stat(staging).st_gid != old_info.st_gid:
-                os.chown(staging, -1, old_info.st_gid)
-            shutil.copytree(old_dir, staging, symlinks=True, dirs_exist_ok=True)
-            os.chmod(staging, mode)
-            os.rename(staging, new_dir)
-        except BaseException:
-            with suppress(OSError):
-                safe_delete_read_only(pathlib.Path(staging))
-            raise
-        safe_delete_read_only(pathlib.Path(old_dir))
 
 
 __all__ = [
