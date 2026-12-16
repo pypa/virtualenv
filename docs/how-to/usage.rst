@@ -260,8 +260,8 @@ Configuration file location
 The configuration file is named ``virtualenv.ini`` and located in the platformdirs app config directory. Run
 ``virtualenv --help`` to see the exact location for your system.
 
-Override the location with the ``VIRTUALENV_CONFIG_FILE`` environment variable. An empty value counts as unset, and
-a leading ``~`` expands to your home directory.
+Override the location with the ``VIRTUALENV_CONFIG_FILE`` environment variable. An empty value counts as unset, and a
+leading ``~`` expands to your home directory.
 
 If the user configuration path is unresolved or relative, virtualenv does not read a default configuration file. This
 can happen when the process has neither ``HOME`` nor a passwd entry, or when an XDG path resolves relative to the
