@@ -305,6 +305,9 @@ Set options using environment variables with the ``VIRTUALENV_`` prefix and uppe
 
     $ export VIRTUALENV_PYTHON=/opt/python-3.14/bin/python
 
+Boolean options ignore surrounding whitespace. For example, ``VIRTUALENV_SYSTEM_SITE_PACKAGES=" true"`` and
+``VIRTUALENV_SYSTEM_SITE_PACKAGES=true`` both enable system site packages.
+
 For multi-value options, separate values with commas or newlines. The commas inside one version specifier, such as
 ``>=3.10,<3.11``, keep it on one line. To pass two specifiers as separate values, put each on its own line.
 
@@ -371,8 +374,8 @@ is made with full TLS verification and, if the verified request fails, virtualen
 downgrading the connection. Set ``VIRTUALENV_PERIODIC_UPDATE_INSECURE=1`` to restore the previous behavior and retry
 with an unverified SSL context. This is an escape hatch for hosts with broken trust stores; do not set it on hosts you
 do not control. The variable accepts the standard boolean values: ``1``, ``true``, ``yes``, and ``on`` enable the
-fallback; ``0``, ``false``, ``no``, and ``off`` disable it. Values are case-insensitive. This setting is read from the
-environment, not the ini configuration file.
+fallback; ``0``, ``false``, ``no``, and ``off`` disable it. Case and surrounding whitespace do not affect the value. Set
+this option in the environment. The ini file cannot enable it.
 
 Seed wheel downloads and periodic updates wait up to 60 seconds for PyPI metadata, including redirects. A connection
 that goes idle for 15 seconds times out sooner.

@@ -52,10 +52,9 @@ def test_bool_value_with_surrounding_whitespace(value: str, expected: bool) -> N
 
 
 @pytest.mark.usefixtures("_empty_conf")
-def test_bool_env_var_with_surrounding_whitespace(monkeypatch) -> None:
+def test_bool_env_var_with_surrounding_whitespace(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VIRTUALENV_SYSTEM_SITE_PACKAGES", " true")
-    result = session_via_cli(["venv"])
-    assert result.creator.enable_system_site_package is True
+    assert session_via_cli(["venv"]).creator.enable_system_site_package is True
 
 
 def test_python_multi_value_prefer_newline_via_env_var(monkeypatch) -> None:
