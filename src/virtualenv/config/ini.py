@@ -5,6 +5,7 @@ __lazy_modules__ = [
     "pathlib",
     "platformdirs",
     "virtualenv.util.home",
+    "virtualenv.util.path",
     f"{__spec__.parent}.convert",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
 ]
 
@@ -17,6 +18,7 @@ from typing import TYPE_CHECKING, ClassVar, Final
 from platformdirs import user_config_dir
 
 from virtualenv.util.home import user_dir
+from virtualenv.util.path import expand_home
 
 from .convert import convert
 
@@ -59,7 +61,8 @@ class IniConfig:
             folder = user_dir(lambda: user_config_dir(appname="virtualenv", appauthor="pypa"))
             config_file = Path(folder) / "virtualenv.ini" if folder is not None else None
         else:
-            config_file = Path(config_file)
+            # a quoted or systemd-set value keeps its ~, as app_data and extra_search_dir already handle
+            config_file = Path(expand_home(config_file))
         self.config_file: Path | None = config_file
         self._cache = {}
 
