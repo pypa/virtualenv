@@ -31,7 +31,8 @@ class LogCmd:
     def __repr__(self) -> str:
         cmd_repr = " ".join(quote(str(c)) for c in self.cmd)
         if self.env is not None:
-            cmd_repr = f"{cmd_repr} env of {self.env!r}"
+            # keys only: the env is usually the whole process environment, and debug logs get pasted into issues
+            cmd_repr = f"{cmd_repr} env keys {sorted(self.env)!r}"
         return cmd_repr
 
 
