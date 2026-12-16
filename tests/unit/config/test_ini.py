@@ -106,17 +106,6 @@ def test_ini_explicit_path_without_home(tmp_path: Path, mocker: MockerFixture) -
     assert (config.config_file, config.has_config_file, bool(config)) == (config_file, True, True)
 
 
-def test_ini_env_var_path_expands_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    config_file = tmp_path / "conf.ini"
-    config_file.write_text("[virtualenv]\nclear = True\n", encoding="utf-8")
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("USERPROFILE", str(tmp_path))
-
-    config = IniConfig(env={"VIRTUALENV_CONFIG_FILE": "~/conf.ini"})
-
-    assert (config.config_file, config.has_config_file, bool(config)) == (config_file.resolve(), True, True)
-
-
 def test_ini_that_fails_to_parse_does_not_break_the_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # configparser reads clear = True before it hits the bad line, and the CLI must not apply that partial result
     (invalid_ini := tmp_path / "conf.ini").write_bytes(b"[virtualenv]\nclear = True\ninvalid\n")
@@ -236,6 +225,44 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.chdir(work)
     return home
+
+
+def test_ini_env_var_path_expands_home(home: Path) -> None:
+    config_file = home / "conf.ini"
+    config_file.write_text("[virtualenv]\nclear = True\n", encoding="utf-8")
+
+    config = IniConfig(env={"VIRTUALENV_CONFIG_FILE": "~/conf.ini"})
+
+    assert (config.config_file, config.has_config_file, bool(config)) == (config_file.resolve(), True, True)
+
+
+@pytest.mark.parametrize(
+    "directory",
+    [pytest.param(".", id="relative"), pytest.param("", id="empty"), pytest.param("C:", id="drive-relative")],
+)
+def test_ini_home_override_ignores_working_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, directory: str
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", directory)
+    monkeypatch.setenv("USERPROFILE", directory)
+    (tmp_path / "conf.ini").write_text("[virtualenv]\nclear = True\n", encoding="utf-8")
+
+    config = IniConfig(env={"VIRTUALENV_CONFIG_FILE": "~/conf.ini"})
+
+    assert (config.config_file, config.has_config_file, bool(config)) == (None, False, False)
+
+
+@pytest.mark.parametrize("directory", [pytest.param("./~", id="literal"), pytest.param("~guest", id="other-user")])
+def test_ini_literal_tilde_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, directory: str) -> None:
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / directory / "conf.ini"
+    path.parent.mkdir()
+    path.write_text("[virtualenv]\nclear = True\n", encoding="utf-8")
+
+    config = IniConfig(env={"VIRTUALENV_CONFIG_FILE": f"{directory}/conf.ini"})
+
+    assert (config.config_file, bool(config)) == (path.resolve(), True)
 
 
 def test_ini_path_options_expand_user(home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
