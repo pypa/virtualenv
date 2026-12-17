@@ -55,6 +55,19 @@ def test_ini_that_fails_to_parse_is_logged(invalid_ini: Path, caplog: pytest.Log
     ]
 
 
+@pytest.mark.skipif(IS_WIN, reason="Windows filenames cannot contain line breaks")
+def test_ini_logs_home_on_one_line(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    home = tmp_path / "home\r\nextra"
+    home.mkdir()
+    (home / "conf.ini").write_text("invalid", encoding="utf-8")
+
+    IniConfig(env={"VIRTUALENV_CONFIG_FILE": "~/conf.ini", "HOME": str(home)})
+
+    (message,) = caplog.messages
+    assert message.splitlines() == [message]
+    assert r"home\r\nextra/conf.ini" in message
+
+
 def test_ini_empty_env_var_uses_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:
