@@ -78,6 +78,13 @@ def test_package_api_definition_modules() -> None:
     )
 
 
+def test_log_cmd_does_not_print_env_values() -> None:
+    rendered = repr(LogCmd(["pip", "install"], {"PATH": "/usr/bin", "MY_TOKEN": "secret123"}))
+
+    assert rendered == "pip install env keys ['MY_TOKEN', 'PATH']"
+    assert "secret123" not in rendered
+
+
 @pytest.mark.skipif(os.name != "posix", reason="POSIX directory permission bits")
 @pytest.mark.parametrize("env", _DEFAULT_APP_DATA_ENVS)
 def test_app_data_default_permissions_new(app_data_default: Path, env: dict[str, str]) -> None:
