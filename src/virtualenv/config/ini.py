@@ -60,8 +60,11 @@ class IniConfig:
             config_file = Path(folder) / "virtualenv.ini" if folder is not None else None
         elif config_file == "~" or config_file.startswith(("~/", f"~{os.sep}")):
             # An unresolved home must not let a project supply options such as clear.
-            home = os.environ.get("USERPROFILE" if os.name == "nt" else "HOME", os.path.expanduser("~"))
-            config_file = Path(os.path.expanduser(config_file)) if Path(home).is_absolute() else None
+            variable = "USERPROFILE" if os.name == "nt" else "HOME"
+            home = env.get(variable, os.environ.get(variable))
+            if home is None:
+                home = os.path.expanduser("~")
+            config_file = Path(f"{home}{config_file[1:]}") if Path(home).is_absolute() else None
         else:
             config_file = Path(config_file)
         self.config_file: Path | None = config_file

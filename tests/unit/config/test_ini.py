@@ -236,6 +236,26 @@ def test_ini_env_var_path_expands_home(home: Path) -> None:
     assert (config.config_file, config.has_config_file, bool(config)) == (config_file.resolve(), True, True)
 
 
+def test_ini_uses_callers_home(home: Path, tmp_path: Path) -> None:
+    (home / "conf.ini").write_text("[virtualenv]\nclear = True\n", encoding="utf-8")
+    (tmp_path / "conf.ini").write_text("[virtualenv]\nprompt = caller\n", encoding="utf-8")
+    env = {"HOME": str(tmp_path), "USERPROFILE": str(tmp_path), "VIRTUALENV_CONFIG_FILE": "~/conf.ini"}
+
+    creator = session_via_cli(["venv"], env=env).creator
+
+    assert (creator.prompt, creator.clear) == ("caller", False)
+
+
+def test_ini_unresolved_home(monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture) -> None:
+    monkeypatch.delenv("USERPROFILE", raising=False)
+    monkeypatch.delenv("HOME", raising=False)
+    mocker.patch("os.path.expanduser", autospec=True, return_value="~")
+
+    config = IniConfig(env={"VIRTUALENV_CONFIG_FILE": "~/conf.ini"})
+
+    assert (config.config_file, config.has_config_file, bool(config)) == (None, False, False)
+
+
 @pytest.mark.parametrize(
     "directory",
     [pytest.param(".", id="relative"), pytest.param("", id="empty"), pytest.param("C:", id="drive-relative")],

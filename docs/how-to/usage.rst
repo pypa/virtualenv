@@ -264,6 +264,9 @@ Override the location with the ``VIRTUALENV_CONFIG_FILE`` environment variable. 
 leading ``~/`` expands to your home directory. If the home directory is missing or relative, virtualenv ignores that
 path. Use ``./~/conf.ini`` for a literal ``~`` directory. Names such as ``~guest`` stay literal.
 
+If you pass an ``env`` mapping to ``cli_run`` or ``session_via_cli``, its ``HOME`` (``USERPROFILE`` on Windows) takes
+precedence over the process home directory for this expansion.
+
 If the user configuration path is unresolved or relative, virtualenv does not read a default configuration file. This
 can happen when the process has neither ``HOME`` nor a passwd entry, or when an XDG path resolves relative to the
 working directory. Set ``VIRTUALENV_CONFIG_FILE`` to an explicit path to use one.
