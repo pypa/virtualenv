@@ -45,7 +45,7 @@ if os.name == "nt":
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from pytest_mock import MockerFixture, MockType
 
@@ -1630,7 +1630,7 @@ def test_cache_dir_migration_windows_move_error(tmp_path: Path, mocker: MockerFi
     new_dir = tmp_path / "new-cache"
     mocker.patch("virtualenv.app_data.cache_migration.user_cache_dir", autospec=True, return_value=str(new_dir))
     mocker.patch("virtualenv.app_data.cache_migration.user_data_dir", autospec=True, return_value=str(old_dir))
-    mocker.patch("virtualenv.app_data.cache_migration.shutil.move", autospec=True, side_effect=PermissionError)
+    mocker.patch("virtualenv.app_data.cache_migration.os.rename", autospec=True, side_effect=PermissionError)
 
     assert (str(make_app_data(None, read_only=False, env={})), old_dir.exists(), new_dir.exists()) == (
         str(old_dir),
@@ -1773,7 +1773,7 @@ def test_failed_config_cache_migration_reset_keeps_config(
     config.write_text("[virtualenv]\n", encoding="utf-8")
     (nested_cache_dirs[0] / "wheel").mkdir()
     (nested_cache_dirs[0] / "wheel/pip.whl").write_bytes(b"wheel")
-    mocker.patch("virtualenv.app_data.cache_migration.shutil.move", autospec=True, side_effect=PermissionError)
+    mocker.patch("virtualenv.app_data.cache_migration.os.rename", autospec=True, side_effect=PermissionError)
 
     app_data: Final[AppData] = make_app_data(None, read_only=False, env={})
     try:
@@ -1938,11 +1938,11 @@ def test_linked_cache_migration_replaces_target_link(tmp_path: Path, mocker: Moc
 
 
 @pytest.mark.parametrize(
-    ("rollback_error", "cleanup_error", "retry_index"),
+    ("rollback_error", "cleanup_error"),
     [
-        pytest.param(None, None, 1, id="rollback-succeeds"),
-        pytest.param(OSError("permission denied"), None, 1, id="rollback-fails"),
-        pytest.param(None, OSError("permission denied"), 1, id="cleanup-fails"),
+        pytest.param(None, None, id="rollback-succeeds"),
+        pytest.param(OSError("permission denied"), None, id="rollback-fails"),
+        pytest.param(None, OSError("permission denied"), id="cleanup-fails"),
     ],
 )
 def test_cache_dir_nested_migration_failure_selection(
@@ -1950,29 +1950,25 @@ def test_cache_dir_nested_migration_failure_selection(
     mocker: MockerFixture,
     rollback_error: OSError | None,
     cleanup_error: OSError | None,
-    retry_index: int,
 ) -> None:
-    old_dir: Final[Path] = nested_cache_dirs[0]
-    mocker.patch(
-        "virtualenv.app_data.cache_migration.shutil.move",
-        autospec=True,
-        wraps=shutil.move,
-        side_effect=[
-            mocker.DEFAULT,
-            OSError("permission denied"),
-            rollback_error or mocker.DEFAULT,
-            mocker.DEFAULT,
-            mocker.DEFAULT,
-        ],
-    )
-    mocker.patch(
-        "virtualenv.app_data.cache_migration.os.rmdir", autospec=True, wraps=os.rmdir, side_effect=cleanup_error
-    )
+    old_dir, new_dir = nested_cache_dirs
+    move = shutil.move
+    errors = iter((None, OSError("permission denied"), rollback_error))
+
+    def move_with_failure(source: str, target: str) -> str:
+        if (error := next(errors, None)) is not None:
+            raise error
+        return move(source, target)
+
+    mocker.patch("shutil.move", autospec=True, side_effect=move_with_failure)
+    mocker.patch("os.rmdir", autospec=True, side_effect=cleanup_error or os.rmdir)
 
     assert (
         str(make_app_data(None, read_only=False, env={})),
         str(make_app_data(None, read_only=False, env={})),
-    ) == (str(old_dir), str(nested_cache_dirs[retry_index]))
+        (new_dir / "one.txt").read_bytes(),
+        (new_dir / "two.txt").read_bytes(),
+    ) == (str(old_dir), str(new_dir), b"one", b"two")
 
 
 def test_cache_dir_interrupted_migration_resumes(nested_cache_dirs: tuple[Path, Path], mocker: MockerFixture) -> None:
@@ -2301,13 +2297,13 @@ def test_config_migration_closes_cache_before_move(
     new_dir.parent.mkdir(mode=0o755)
     mocker.patch("virtualenv.app_data.cache_migration.user_cache_dir", autospec=True, return_value=str(new_dir))
     mocker.patch("virtualenv.app_data.cache_migration.user_data_dir", autospec=True, return_value=str(old_dir))
-    move = shutil.move
+    rename = os.rename
 
-    def check_mode(source: str, target: str) -> str:
+    def check_mode(source: str, target: str) -> None:
         assert new_dir.stat().st_mode & 0o7777 == expected
-        return move(source, target)
+        rename(source, target)
 
-    mocker.patch("virtualenv.app_data.cache_migration.shutil.move", autospec=True, side_effect=check_mode)
+    mocker.patch("virtualenv.app_data.cache_migration.os.rename", autospec=True, side_effect=check_mode)
 
     make_app_data(None, read_only=False, env={})
 
@@ -2336,13 +2332,13 @@ def test_nested_migration_retry_closes_cache_before_move(
     (old_dir / ".virtualenv-migration-incomplete").touch()
     mocker.patch("virtualenv.app_data.cache_migration.user_cache_dir", autospec=True, return_value=str(new_dir))
     mocker.patch("virtualenv.app_data.cache_migration.user_data_dir", autospec=True, return_value=str(old_dir))
-    move = shutil.move
+    rename = os.rename
 
-    def check_mode(source: str, target: str) -> str:
+    def check_mode(source: str, target: str) -> None:
         assert new_dir.stat().st_mode & 0o7777 == expected
-        return move(source, target)
+        rename(source, target)
 
-    mocker.patch("virtualenv.app_data.cache_migration.shutil.move", autospec=True, side_effect=check_mode)
+    mocker.patch("virtualenv.app_data.cache_migration.os.rename", autospec=True, side_effect=check_mode)
 
     make_app_data(None, read_only=read_only, env={})
 
@@ -2523,4 +2519,127 @@ def test_cross_device_cache_copy_interrupted_retries(tmp_path: Path, mocker: Moc
     assert (str(make_app_data(None, read_only=False, env={})), (new_dir / "wheel.txt").read_text(encoding="utf-8")) == (
         str(new_dir),
         "cached",
+    )
+
+
+@pytest.fixture
+def read_only_cache(tmp_path: Path, mocker: MockerFixture) -> Iterator[tuple[Path, Path]]:
+    old_dir = tmp_path / "data"
+    image = old_dir / "wheel" / "image"
+    (image / "pkg").mkdir(parents=True)
+    (image / "pkg" / "__init__.py").write_bytes(b"cached")
+    make_tree_read_only(image)
+    new_dir = tmp_path / "cache"
+    mocker.patch("virtualenv.app_data.cache_migration.user_cache_dir", autospec=True, return_value=str(new_dir))
+    mocker.patch("virtualenv.app_data.cache_migration.user_data_dir", autospec=True, return_value=str(old_dir))
+    try:
+        yield old_dir, new_dir
+    finally:
+        safe_delete_read_only(tmp_path)
+
+
+def test_cross_device_read_only_image(read_only_cache: tuple[Path, Path], mocker: MockerFixture) -> None:
+    old_dir, new_dir = read_only_cache
+    _fail_cross_device_rename(mocker, old_dir)
+
+    assert (
+        cache_dir_with_migration(read_only=False),
+        old_dir.exists(),
+        (new_dir / "wheel/image/pkg/__init__.py").read_bytes(),
+    ) == (str(new_dir), False, b"cached")
+
+
+def test_cross_device_read_only_image_with_config(read_only_cache: tuple[Path, Path], mocker: MockerFixture) -> None:
+    old_dir, new_dir = read_only_cache
+    (old_dir / "virtualenv.ini").write_bytes(b"config")
+    _fail_cross_device_rename(mocker, old_dir / "wheel")
+
+    assert (
+        cache_dir_with_migration(read_only=False),
+        (old_dir / "wheel").exists(),
+        (old_dir / "virtualenv.ini").read_bytes(),
+        (new_dir / "wheel/image/pkg/__init__.py").read_bytes(),
+    ) == (str(new_dir), False, b"config", b"cached")
+
+
+def test_cross_device_read_only_image_publish_error(read_only_cache: tuple[Path, Path], mocker: MockerFixture) -> None:
+    old_dir, new_dir = read_only_cache
+    mocker.patch("os.rename", autospec=True, side_effect=[OSError(EXDEV, "cross-device"), PermissionError])
+
+    assert (
+        cache_dir_with_migration(read_only=False),
+        (old_dir / "wheel/image/pkg/__init__.py").read_bytes(),
+        new_dir.exists(),
+        list(new_dir.parent.glob(".virtualenv-migration-*")),
+    ) == (str(old_dir), b"cached", False, [])
+
+
+def test_cross_device_partial_copy_keeps_source(read_only_cache: tuple[Path, Path], mocker: MockerFixture) -> None:
+    old_dir, new_dir = read_only_cache
+    (old_dir / "virtualenv.ini").touch()
+    _fail_cross_device_rename(mocker, old_dir / "wheel")
+
+    def deny_copy(_source: str, target: str, **_kwargs: bool) -> None:
+        Path(target).mkdir(exist_ok=True)
+        raise PermissionError
+
+    mocker.patch("shutil.copytree", autospec=True, side_effect=deny_copy)
+
+    assert (
+        cache_dir_with_migration(read_only=False),
+        (old_dir / "wheel/image/pkg/__init__.py").read_bytes(),
+        (new_dir / "wheel").exists(),
+    ) == (None, b"cached", False)
+
+
+def test_cache_rollback_keeps_recreated_entry(nested_cache_dirs: tuple[Path, Path], mocker: MockerFixture) -> None:
+    old_dir, new_dir = nested_cache_dirs
+    move = shutil.move
+
+    def recreate_source(source: str, target: str) -> str:
+        if Path(source).parent == old_dir and any(new_dir.iterdir()):
+            raise PermissionError
+        result = move(source, target)
+        Path(source).write_bytes(b"new")
+        return result
+
+    mocker.patch("shutil.move", autospec=True, side_effect=recreate_source)
+
+    assert cache_dir_with_migration(read_only=False) == str(old_dir)
+    (retained,) = new_dir.iterdir()
+    assert ((old_dir / retained.name).read_bytes(), retained.read_bytes()) == (b"new", retained.stem.encode())
+
+
+@pytest.fixture
+def published_image(read_only_cache: tuple[Path, Path]) -> tuple[Path, Path]:
+    old_dir, new_dir = read_only_cache
+    (old_dir / "virtualenv.ini").touch()
+    (old_dir / ".virtualenv-migration-incomplete").touch()
+    shutil.copytree(old_dir / "wheel", new_dir / "wheel")
+    return read_only_cache
+
+
+def test_resume_after_publishing_read_only_image(published_image: tuple[Path, Path]) -> None:
+    old_dir, new_dir = published_image
+    assert (
+        cache_dir_with_migration(read_only=False),
+        (old_dir / ".virtualenv-migration-incomplete").exists(),
+        (old_dir / "wheel").exists(),
+        (new_dir / "wheel/image/pkg/__init__.py").read_bytes(),
+    ) == (str(new_dir), False, False, b"cached")
+
+
+@pytest.mark.skipif(not fs_supports_symlink(), reason="symlinks are unavailable")
+@pytest.mark.parametrize(
+    ("link", "retained"),
+    [pytest.param("pkg", False, id="same"), pytest.param("other", True, id="different")],
+)
+def test_resume_published_image_with_link(published_image: tuple[Path, Path], link: str, retained: bool) -> None:
+    old_dir, new_dir = published_image
+    (old_dir / "wheel/link").symlink_to("pkg")
+    (new_dir / "wheel/link").symlink_to(link)
+
+    assert (cache_dir_with_migration(read_only=False) is None, (old_dir / "wheel/link").is_symlink()) == (
+        retained,
+        retained,
     )
