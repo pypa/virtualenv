@@ -9,7 +9,7 @@ import pytest
 from python_discovery import PythonInfo
 
 from virtualenv.config.cli.parser import VirtualEnvOptions
-from virtualenv.config.convert import ListType
+from virtualenv.config.convert import BoolType, ListType
 from virtualenv.config.ini import IniConfig
 from virtualenv.create.via_global_ref.builtin.cpython.common import is_macos_brew
 from virtualenv.run import cli_run, session_via_cli
@@ -37,6 +37,24 @@ def test_value_bad(monkeypatch, caplog) -> None:
     assert len(caplog.messages) == 1
     assert "env var VIRTUALENV_VERBOSE failed to convert" in caplog.messages[0]
     assert "invalid literal" in caplog.messages[0]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        pytest.param(" true", True, id="leading_space"),
+        pytest.param("true ", True, id="trailing_space"),
+        pytest.param("\tFalse\n", False, id="tab_and_newline"),
+    ],
+)
+def test_bool_value_with_surrounding_whitespace(value: str, expected: bool) -> None:
+    assert BoolType(bool, bool).convert(value) is expected
+
+
+@pytest.mark.usefixtures("_empty_conf")
+def test_bool_env_var_with_surrounding_whitespace(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VIRTUALENV_SYSTEM_SITE_PACKAGES", " true")
+    assert session_via_cli(["venv"]).creator.enable_system_site_package is True
 
 
 def test_python_multi_value_prefer_newline_via_env_var(monkeypatch) -> None:
