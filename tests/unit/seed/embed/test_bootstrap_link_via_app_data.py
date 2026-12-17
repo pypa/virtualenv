@@ -138,9 +138,7 @@ def test_interrupt_waits_for_seed_before_temp_cleanup(tmp_path: Path, unusable_c
     cache_line = next(line for line in lines if "created temporary app data folder" in line)
     cache = Path(cache_line.split(" folder ", 1)[1].split(" [DEBUG", 1)[0])
     cleanup_index = next(index for index, line in enumerate(lines) if "remove temporary app data folder" in line)
-    release_index = next(
-        index for index, line in enumerate(lines) if " released on " in line and "CopyPipInstall" in line
-    )
+    release_index = next(index for index, line in enumerate(lines) if " released on " in line and "CopyPipV2" in line)
     assert (release_index < cleanup_index, cache.exists(), bool(list((tmp_path / "env").rglob("pip/__init__.py")))) == (
         True,
         False,
@@ -1265,7 +1263,7 @@ def test_linked_seed_image_refuses_writes_and_can_be_reset(tmp_path: Path, temp_
 @pytest.mark.usefixtures("temp_app_data")
 def test_copied_seed_is_writable_from_read_only_image(tmp_path: Path, temp_app_data: Path) -> None:
     copied: Final[Path] = cli_run(["--activators", "", str(tmp_path / "venv")]).creator.purelib / "pip"
-    image: Final[Path] = next(temp_app_data.rglob("CopyPipInstall/*/pip"))
+    image: Final[Path] = next(temp_app_data.rglob("CopyPipV2/*/pip"))
 
     modes: Final[list[int]] = [
         path.stat().st_mode & 0o222 for path in (image, image / "__init__.py", copied, copied / "__init__.py")
@@ -1416,7 +1414,7 @@ def test_seed_image_build_failure_leaves_no_partial_image(
     with pytest.raises(RuntimeError, match="No space left on device"):
         cli_run(args, setup_logging=False)
     mocker.stop(patched)
-    installer: Final[str] = {True: "SymlinkPipInstall", False: "CopyPipInstall"}[linked]
+    installer: Final[str] = {True: "SymlinkPipInstall", False: "CopyPipV2"}[linked]
     images: Final[Path] = next(cache.glob("wheel/*/image/1"))
     left: Final[list[str]] = sorted(i.name for i in [*images.iterdir(), *(images / installer).iterdir()] if i.is_dir())
     purelib: Final[Path] = cli_run(args, setup_logging=False).creator.purelib
@@ -1432,8 +1430,8 @@ def test_seed_image_build_failure_leaves_no_partial_image(
 @pytest.mark.parametrize(
     ("leftover", "files", "kept"),
     [
-        pytest.param("CopyPipInstall-{}", ("pip.py",), False, id="killed-build"),
-        pytest.param("CopyPipInstall/{}", (), True, id="empty-image"),
+        pytest.param("CopyPipV2-{}", ("pip.py",), False, id="killed-build"),
+        pytest.param("CopyPipV2/{}", (), True, id="empty-image"),
     ],
 )
 def test_seed_image_build_replaces_leftovers(tmp_path: Path, leftover: str, files: tuple[str, ...], kept: bool) -> None:
@@ -2154,3 +2152,29 @@ def test_seed_worker_error_reaches_caller(tmp_path: Path, mocker: MockerFixture)
 
     with pytest.raises(TypeError, match="logging"):
         cli_run([str(tmp_path / "env"), "--no-periodic-update", "--no-setuptools"])
+
+
+def test_copy_seed_rebuilds_old_bytecode_records(tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    version = PythonInfo.current_system().version_release_str
+    wheel = get_embed_wheel("pip", version)
+    assert wheel is not None
+    legacy = cache / "wheel" / version / "image" / "1" / "CopyPipInstall" / wheel.sha256
+    dist_info = legacy / f"pip-{wheel.version}.dist-info"
+    dist_info.mkdir(parents=True)
+    (dist_info / "RECORD").write_text(f"pip/__init__.{sys.implementation.cache_tag}.pyc,,\n", encoding="utf-8")
+
+    session = cli_run([
+        str(tmp_path / "env"),
+        "--app-data",
+        str(cache),
+        "--pip",
+        "embed",
+        "--no-periodic-update",
+        "--no-setuptools",
+    ])
+
+    with (session.creator.purelib / dist_info.name / "RECORD").open(encoding="utf-8", newline="") as stream:
+        pyc_paths = {Path(row[0]) for row in csv.reader(stream) if row[0].endswith(".pyc")}
+    assert all(path.parent.name == "__pycache__" for path in pyc_paths)
+    assert any(path.parent.parent == Path("pip") and path.name.startswith("__init__.") for path in pyc_paths)

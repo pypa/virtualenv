@@ -36,7 +36,7 @@ class CopyPipInstall(PipInstall):
             root_path = Path(root)
             for name in files:
                 if name.endswith(".py"):
-                    yield root_path / f"{name[:-3]}{py_c_ext}"
+                    yield root_path / "__pycache__" / f"{name[:-3]}{py_c_ext}"
             for name in dirs:
                 yield root_path / name / "__pycache__"
 
