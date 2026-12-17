@@ -2,6 +2,7 @@ from __future__ import annotations
 
 __lazy_modules__ = [
     "contextlib",
+    "filecmp",
     "pathlib",
     "platformdirs",
     "shutil",
@@ -12,6 +13,7 @@ __lazy_modules__ = [
     "virtualenv.util.path",
 ]
 
+import filecmp
 import logging
 import os
 import pathlib
@@ -283,6 +285,10 @@ def _move_cache_entry(source: str, target: str) -> bool:
         _move_cache(source, target)
         return True
     if os.path.isdir(source) and not os.path.islink(source) and os.path.isdir(target) and not os.path.islink(target):
+        # A retry after publication cannot write into the read-only image.
+        if _already_copied(pathlib.Path(source), pathlib.Path(target)):
+            safe_delete_read_only(pathlib.Path(source))
+            return False
         for entry in os.listdir(source):
             _move_cache_entry(os.path.join(source, entry), os.path.join(target, entry))
         with suppress(OSError):
@@ -338,6 +344,14 @@ def _copy_across_devices(old_dir: str, new_dir: str, old_info: os.stat_result | 
             safe_delete_read_only(pathlib.Path(staging))
         raise
     safe_delete_read_only(pathlib.Path(old_dir))
+
+
+def _already_copied(source: pathlib.Path, target: pathlib.Path) -> bool:
+    if source.is_symlink() or target.is_symlink():
+        return source.is_symlink() and target.is_symlink() and os.readlink(source) == os.readlink(target)
+    if source.is_dir():
+        return target.is_dir() and all(_already_copied(entry, target / entry.name) for entry in source.iterdir())
+    return source.is_file() and target.is_file() and filecmp.cmp(source, target, shallow=False)
 
 
 def _restore_nested_entry(entry: str, old_dir: str, new_dir: str) -> bool:

@@ -2608,3 +2608,38 @@ def test_cache_rollback_keeps_recreated_entry(nested_cache_dirs: tuple[Path, Pat
     assert cache_dir_with_migration(read_only=False) == str(old_dir)
     (retained,) = new_dir.iterdir()
     assert ((old_dir / retained.name).read_bytes(), retained.read_bytes()) == (b"new", retained.stem.encode())
+
+
+@pytest.fixture
+def published_image(read_only_cache: tuple[Path, Path]) -> tuple[Path, Path]:
+    old_dir, new_dir = read_only_cache
+    (old_dir / "virtualenv.ini").touch()
+    (old_dir / ".virtualenv-migration-incomplete").touch()
+    shutil.copytree(old_dir / "wheel", new_dir / "wheel")
+    return read_only_cache
+
+
+def test_resume_after_publishing_read_only_image(published_image: tuple[Path, Path]) -> None:
+    old_dir, new_dir = published_image
+    assert (
+        cache_dir_with_migration(read_only=False),
+        (old_dir / ".virtualenv-migration-incomplete").exists(),
+        (old_dir / "wheel").exists(),
+        (new_dir / "wheel/image/pkg/__init__.py").read_bytes(),
+    ) == (str(new_dir), False, False, b"cached")
+
+
+@pytest.mark.skipif(not fs_supports_symlink(), reason="symlinks are unavailable")
+@pytest.mark.parametrize(
+    ("link", "retained"),
+    [pytest.param("pkg", False, id="same"), pytest.param("other", True, id="different")],
+)
+def test_resume_published_image_with_link(published_image: tuple[Path, Path], link: str, retained: bool) -> None:
+    old_dir, new_dir = published_image
+    (old_dir / "wheel/link").symlink_to("pkg")
+    (new_dir / "wheel/link").symlink_to(link)
+
+    assert (cache_dir_with_migration(read_only=False) is None, (old_dir / "wheel/link").is_symlink()) == (
+        retained,
+        retained,
+    )
