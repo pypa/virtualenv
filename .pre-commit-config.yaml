@@ -27,12 +27,12 @@ repos:
         priority: 8
         args: ["--write-changes"]
   - repo: https://github.com/tox-dev/tox-toml-fmt
-    rev: "ce8a9cc87d28209b6661ed5b300de5880ddd6193" # frozen: v1.12.3
+    rev: "309179ea5af45df5b10b359efebc350cc0d944bb" # frozen: v1.12.4
     hooks:
       - id: tox-toml-fmt
         priority: 3
   - repo: https://github.com/tox-dev/pyproject-fmt
-    rev: "57a6a0179af6096bc1f791cf92d4b0c3aaa84c41" # frozen: v2.31.3
+    rev: "6047d757bd7d8cf96bb6abdad75b15edd93f489b" # frozen: v2.31.4
     hooks:
       - id: pyproject-fmt
         priority: 3
@@ -43,13 +43,13 @@ repos:
         priority: 5
         args: ["--fix", "--unsafe-fixes", "--exit-non-zero-on-fix"]
   - repo: https://github.com/henryiii/flake8-lazy
-    rev: 7f268b3b3aaf7feca756ca610e37971382976365 # frozen: v0.11.0
+    rev: 902f401b8bf051ff7e0acb03c4bee38005204859 # frozen: v1.0.0
     hooks:
       - id: flake8-lazy
         priority: 4
         files: ^src/virtualenv/
   - repo: https://github.com/gaborbernat/simplint-pre-commit
-    rev: "72393d51e07b61f8d0200a500b0bfee7a28a2367" # frozen: v0.14.8
+    rev: "6029b8bf79137b9b745060824ecb1ca538b86337" # frozen: v0.15.0
     hooks:
       - id: simplint
         priority: 6
@@ -85,7 +85,7 @@ repos:
       - id: zizmor
         priority: 8
   - repo: https://github.com/crate-ci/typos
-    rev: 276087d9a4f06398b3e04825487805e2d7375888 # frozen: v1.52.2
+    rev: 530a344fe896d73d3051f14d9985d10463c95fba # frozen: v1.53.0
     hooks:
       - id: typos
         priority: 8
@@ -93,7 +93,7 @@ repos:
           (?x)
           ^pylock[.]toml$  # Generated package names are not project prose.
   - repo: https://github.com/semgrep/pre-commit
-    rev: 5edb47f7049963d4aeee20b2d4843c2860a48112 # frozen: v1.187.0
+    rev: 392c6e8242fa43729e02e48d4177222e48a8eca9 # frozen: v1.188.0
     hooks:
       - id: semgrep
         priority: 8
