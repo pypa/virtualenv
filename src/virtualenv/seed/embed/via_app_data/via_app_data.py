@@ -112,6 +112,8 @@ class FromAppData(BaseEmbed):
             return
         with self._get_seed_wheels(creator) as name_to_whl:
             installer_class = self.installer_class(name_to_whl["pip"].version_tuple if "pip" in name_to_whl else None)
+            # Older copy images listed bytecode beside its source in RECORD.
+            image = "CopyPipV2" if installer_class is CopyPipInstall else installer_class.__name__
             exceptions = {}
             install_lock: Final[Lock] = Lock()
 
@@ -119,7 +121,7 @@ class FromAppData(BaseEmbed):
                 LOGGER.debug("install %s from wheel %s via %s", name, wheel, installer_class.__name__)
                 try:
                     wheel_img = self.app_data.wheel_image(
-                        creator.interpreter.version_release_str, Path(installer_class.__name__) / wheel.sha256
+                        creator.interpreter.version_release_str, Path(image) / wheel.sha256
                     )
                     installer = installer_class(wheel.path, creator, wheel_img)
                     _build_wheel_image(
