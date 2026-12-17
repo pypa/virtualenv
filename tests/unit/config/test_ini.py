@@ -252,7 +252,7 @@ def test_ini_env_var_path_expands_home(home: Path) -> None:
 def test_ini_uses_callers_home(home: Path, tmp_path: Path) -> None:
     (home / "conf.ini").write_text("[virtualenv]\nclear = True\n", encoding="utf-8")
     (tmp_path / "conf.ini").write_text("[virtualenv]\nprompt = caller\n", encoding="utf-8")
-    env = {"HOME": str(tmp_path), "USERPROFILE": str(tmp_path), "VIRTUALENV_CONFIG_FILE": "~/conf.ini"}
+    env = {**os.environ, "HOME": str(tmp_path), "USERPROFILE": str(tmp_path), "VIRTUALENV_CONFIG_FILE": "~/conf.ini"}
 
     creator = session_via_cli(["venv"], env=env).creator
 
