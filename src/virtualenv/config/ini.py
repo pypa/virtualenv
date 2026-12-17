@@ -58,6 +58,14 @@ class IniConfig:
         if config_file is None:
             folder = user_dir(lambda: user_config_dir(appname="virtualenv", appauthor="pypa"))
             config_file = Path(folder) / "virtualenv.ini" if folder is not None else None
+        elif config_file == "~" or config_file.startswith(("~/", f"~{os.sep}")):
+            # An unresolved home must not let a project supply options such as clear.
+            variable = "USERPROFILE" if os.name == "nt" else "HOME"
+            home = env.get(variable)
+            # On POSIX expanduser turns an empty HOME into the filesystem root.
+            if home is None and os.environ.get(variable, "~"):
+                home = os.path.expanduser("~")
+            config_file = Path(f"{home}{config_file[1:]}") if home and Path(home).is_absolute() else None
         else:
             config_file = Path(config_file)
         self.config_file: Path | None = config_file
@@ -81,7 +89,8 @@ class IniConfig:
             self.has_config_file = None
             exception = exc
         if exception is not None:
-            _LOGGER.error("failed to read config file %s because %r", config_file, exception)
+            message = f"failed to read config file {config_file} because {exception!r}"
+            _LOGGER.error(message.replace("\r", r"\r").replace("\n", r"\n"))
 
     def _load(self) -> None:
         if self.config_file is None:
