@@ -282,7 +282,8 @@ def temp_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     [
         pytest.param(["--creator", "missing"], SystemExit, id="unknown-creator"),
         pytest.param(["--activators", "missing"], SystemExit, id="unknown-activator"),
-        pytest.param(["-p", "missing-python-interpreter"], RuntimeError, id="missing-interpreter"),
+        # A path under this file cannot exist. A bare name makes discovery probe installed interpreters.
+        pytest.param(["-p", str(Path(__file__) / "python")], RuntimeError, id="missing-interpreter"),
         pytest.param(["--upgrade-embed-wheels"], SystemExit, id="upgrade-embed-wheels"),
     ],
 )
