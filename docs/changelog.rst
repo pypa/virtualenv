@@ -6,6 +6,43 @@
 
 .. towncrier release notes start
 
+.. _release-21-19-0:
+
+**********************
+ 21.19.0 (2026-12-18)
+**********************
+
+.. _release-21-19-0-changes:
+
+Changes
+-------
+
+- A leading ``~`` in ``VIRTUALENV_CONFIG_FILE`` now expands to your home directory, matching ``app_data`` and
+  ``extra_search_dir``. Use ``./~/conf.ini`` for a literal ``~`` directory (:pr:`3842`) by :user:`Anshuman-Singhal` and
+  :user:`gaborbernat`.
+
+.. _release-21-19-0-fixed:
+
+Fixed
+-----
+
+- Boolean options set through an environment variable now ignore surrounding whitespace, so
+  ``VIRTUALENV_SYSTEM_SITE_PACKAGES=" true"`` works the same as the value in ``virtualenv.ini`` (:pr:`3841`) by
+  :user:`Anshuman-Singhal` and :user:`gaborbernat`.
+- Include ``__pycache__`` in copied seed packages' bytecode paths in ``RECORD``. Repopulate caches for
+  ``--read-only-app-data`` before copying seed packages with this version (:pr:`3839`) by :user:`arod19`,
+  gemini\-4\-neon and :user:`gaborbernat`.
+- Move read-only wheel images to the new cache even when it is on another filesystem (:pr:`3840`) by :user:`arod19` and
+  :user:`gaborbernat`.
+
+.. _release-21-19-0-security:
+
+Security
+--------
+
+- Debug logging of the pip seed command now lists environment variable names only, instead of printing every value from
+  the process environment (:pr:`3843`) by :user:`Anshuman-Singhal`.
+
 .. _release-21-18-1:
 
 **********************
