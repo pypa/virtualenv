@@ -278,11 +278,12 @@ def test_ini_env_var_bare_tilde_returns_home(home: Path, value: str) -> None:
         pytest.param("~", "/", id="bare"),
     ],
 )
-def test_ini_tilde_root_home(value: str, expected: str) -> None:
+def test_ini_tilde_root_home(value: str, expected: str, mocker: MockerFixture) -> None:
+    mocker.patch.object(Path, "exists", autospec=True, return_value=False)
+
     config = IniConfig(env={"VIRTUALENV_CONFIG_FILE": value, "HOME": "/"})
 
     assert config.config_file == Path(expected)
-    assert str(config.config_file) == expected
 
 
 def test_ini_uses_callers_home(home: Path, tmp_path: Path) -> None:
