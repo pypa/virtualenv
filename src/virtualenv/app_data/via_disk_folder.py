@@ -11,7 +11,7 @@ r"""A rough layout of the current storage goes as:
     │   └── <python major.minor> -> 3.9
     │       ├── img-<version>
     │       │   └── image
-    │       │           └── <installer> -> CopyPipV2 / SymlinkPipInstall
+    │       │           └── <installer>-<bytecode tag> -> CopyPipV2-cpython-312 / SymlinkPipInstall-cpython-313t
     │       │               └── <wheel sha256>
     │       └── embed
     │           └── 4/<index> -> json format version and index
