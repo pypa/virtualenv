@@ -112,8 +112,7 @@ class FromAppData(BaseEmbed):
             return
         with self._get_seed_wheels(creator) as name_to_whl:
             installer_class = self.installer_class(name_to_whl["pip"].version_tuple if "pip" in name_to_whl else None)
-            # Older copy images listed bytecode beside its source in RECORD.
-            image = "CopyPipV2" if installer_class is CopyPipInstall else installer_class.__name__
+            image = _image_name(installer_class, creator.interpreter)
             exceptions = {}
             install_lock: Final[Lock] = Lock()
 
@@ -243,6 +242,17 @@ class FromAppData(BaseEmbed):
                 if self._exit_on_interrupt is not None:
                     # A normal exit would wait for the executor again at interpreter shutdown.
                     self._exit_on_interrupt(130)
+
+
+def _image_name(installer_class: type[PipInstall], interpreter: PythonInfo) -> str:
+    # Older copy images listed bytecode beside its source in RECORD, hence the V2 name. The image also holds
+    # interpreter-specific bytecode paths (copy) or compiled bytecode (symlink), so regular and free-threaded
+    # builds, and different implementations of one version, must not share it: the bytecode tag separates them.
+    version = interpreter.version_info
+    tag = (
+        f"{interpreter.implementation.lower()}-{version.major}{version.minor}{'t' if interpreter.free_threaded else ''}"
+    )
+    return f"{'CopyPipV2' if installer_class is CopyPipInstall else installer_class.__name__}-{tag}"
 
 
 def _build_wheel_image(parent: PathLockBase, name: str, installer: PipInstall, *, read_only: bool) -> None:
