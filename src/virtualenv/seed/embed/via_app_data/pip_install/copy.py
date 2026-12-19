@@ -30,8 +30,11 @@ class CopyPipInstall(PipInstall):
         return new_files
 
     def _cache_files(self, folder: Path) -> Generator[Path, None, None]:
-        version = self._creator.interpreter.version_info
-        py_c_ext = f".{self._creator.interpreter.implementation.lower()}-{version.major}{version.minor}.pyc"
+        interpreter = self._creator.interpreter
+        version = interpreter.version_info
+        # a free-threaded build writes cpython-313t bytecode, not cpython-313
+        free_threaded = "t" if interpreter.free_threaded else ""
+        py_c_ext = f".{interpreter.implementation.lower()}-{version.major}{version.minor}{free_threaded}.pyc"
         for root, dirs, files in os.walk(str(folder), topdown=True):
             root_path = Path(root)
             for name in files:
