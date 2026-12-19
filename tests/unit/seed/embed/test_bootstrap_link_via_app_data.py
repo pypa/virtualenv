@@ -1263,7 +1263,7 @@ def test_linked_seed_image_refuses_writes_and_can_be_reset(tmp_path: Path, temp_
 @pytest.mark.usefixtures("temp_app_data")
 def test_copied_seed_is_writable_from_read_only_image(tmp_path: Path, temp_app_data: Path) -> None:
     copied: Final[Path] = cli_run(["--activators", "", str(tmp_path / "venv")]).creator.purelib / "pip"
-    image: Final[Path] = next(temp_app_data.rglob("CopyPipV2/*/pip"))
+    image: Final[Path] = next(temp_app_data.rglob("CopyPipV2-*/*/pip"))
 
     modes: Final[list[int]] = [
         path.stat().st_mode & 0o222 for path in (image, image / "__init__.py", copied, copied / "__init__.py")
@@ -1414,7 +1414,8 @@ def test_seed_image_build_failure_leaves_no_partial_image(
     with pytest.raises(RuntimeError, match="No space left on device"):
         cli_run(args, setup_logging=False)
     mocker.stop(patched)
-    installer: Final[str] = {True: "SymlinkPipInstall", False: "CopyPipV2"}[linked]
+    base: Final[str] = {True: "SymlinkPipInstall", False: "CopyPipV2"}[linked]
+    installer: Final[str] = f"{base}-{sys.implementation.name}"
     images: Final[Path] = next(cache.glob("wheel/*/image/1"))
     left: Final[list[str]] = sorted(i.name for i in [*images.iterdir(), *(images / installer).iterdir()] if i.is_dir())
     purelib: Final[Path] = cli_run(args, setup_logging=False).creator.purelib
@@ -1430,8 +1431,8 @@ def test_seed_image_build_failure_leaves_no_partial_image(
 @pytest.mark.parametrize(
     ("leftover", "files", "kept"),
     [
-        pytest.param("CopyPipV2-{}", ("pip.py",), False, id="killed-build"),
-        pytest.param("CopyPipV2/{}", (), True, id="empty-image"),
+        pytest.param(f"CopyPipV2-{sys.implementation.name}-{{}}", ("pip.py",), False, id="killed-build"),
+        pytest.param(f"CopyPipV2-{sys.implementation.name}/{{}}", (), True, id="empty-image"),
     ],
 )
 def test_seed_image_build_replaces_leftovers(tmp_path: Path, leftover: str, files: tuple[str, ...], kept: bool) -> None:
@@ -1488,6 +1489,29 @@ def test_seed_image_build_direct_call(tmp_path: Path) -> None:
         (next(image.glob("*.dist-info")) / "INSTALLER").is_file(),
         session.creator.script("pip").exists(),
     ) == (["CopyPipInstall"], True, True)
+
+
+@pytest.mark.parametrize(
+    ("implementation", "free_threaded", "tag"),
+    [
+        pytest.param("CPython", True, "cpython-313", id="free-threaded"),
+        pytest.param("PyPy", False, "pypy313", id="pypy"),
+    ],
+)
+def test_copy_seed_bytecode(
+    tmp_path: Path, no_seed_session: Session, implementation: str, free_threaded: bool, tag: str
+) -> None:
+    interpreter = no_seed_session.creator.interpreter
+    wheel = BUNDLE_FOLDER / BUNDLE_SUPPORT[interpreter.version_release_str]["pip"]
+    interpreter.implementation = implementation
+    interpreter.free_threaded = free_threaded
+    interpreter.version_info = type(interpreter.version_info)(3, 13, 0, "final", 0)
+    image = tmp_path / "image"
+    CopyPipInstall(wheel, no_seed_session.creator, image).build_image()
+
+    with next(image.glob("pip-*.dist-info/RECORD")).open(encoding="utf-8", newline="") as stream:
+        paths = {Path(row[0]) for row in csv.reader(stream) if row}
+    assert Path(f"pip/__pycache__/__init__.{tag}.pyc") in paths
 
 
 def test_seed_image_without_metadata_fails(no_seed_session: Session, tmp_path: Path) -> None:

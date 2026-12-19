@@ -112,8 +112,9 @@ class FromAppData(BaseEmbed):
             return
         with self._get_seed_wheels(creator) as name_to_whl:
             installer_class = self.installer_class(name_to_whl["pip"].version_tuple if "pip" in name_to_whl else None)
-            # Older copy images listed bytecode beside its source in RECORD.
-            image = "CopyPipV2" if installer_class is CopyPipInstall else installer_class.__name__
+            # Seed images contain bytecode paths specific to the target Python implementation.
+            installer_name = "CopyPipV2" if installer_class is CopyPipInstall else installer_class.__name__
+            image = f"{installer_name}-{creator.interpreter.implementation.lower()}"
             exceptions = {}
             install_lock: Final[Lock] = Lock()
 
