@@ -483,7 +483,8 @@ environments may still link to their images. Repopulate read-only image caches w
 them read-only.
 
 When copying seed packages, virtualenv rebuilds older images so their ``RECORD`` files list bytecode under
-``__pycache__``.
+``__pycache__``. Seed images are kept per bytecode tag, so a free-threaded build and a regular build of one Python
+version, or two implementations of it, do not share an image whose ``RECORD`` names the other build's bytecode.
 
 Seed images in the app-data directory are read-only. virtualenv clears the write permission of their files and, except
 on Windows, of their directories. Bytecode cache directories stay writable, so an interpreter can still compile into
