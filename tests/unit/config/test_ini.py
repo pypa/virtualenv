@@ -249,6 +249,42 @@ def test_ini_env_var_path_expands_home(home: Path) -> None:
     assert (config.config_file, config.has_config_file, bool(config)) == (config_file.resolve(), True, True)
 
 
+@pytest.mark.parametrize(
+    "value", [pytest.param("~/conf.ini", id="single-slash"), pytest.param("~//conf.ini", id="double-slash")]
+)
+def test_ini_env_var_path_strips_extra_separators(home: Path, value: str) -> None:
+    config_file = home / "conf.ini"
+    config_file.write_text("[virtualenv]\nclear = True\n", encoding="utf-8")
+    home_with_sep = f"{home}{os.sep}"
+
+    config = IniConfig(env={"VIRTUALENV_CONFIG_FILE": value, "HOME": home_with_sep, "USERPROFILE": home_with_sep})
+
+    assert (config.config_file, config.has_config_file, bool(config)) == (config_file.resolve(), True, True)
+
+
+@pytest.mark.parametrize("value", [pytest.param("~", id="bare"), pytest.param("~/", id="trailing-slash")])
+def test_ini_env_var_bare_tilde_returns_home(home: Path, value: str) -> None:
+    config = IniConfig(env={"VIRTUALENV_CONFIG_FILE": value})
+
+    assert config.config_file == home.resolve()
+
+
+@pytest.mark.skipif(IS_WIN, reason="POSIX root home")
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        pytest.param("~/conf.ini", "/conf.ini", id="single-slash"),
+        pytest.param("~//conf.ini", "/conf.ini", id="double-slash"),
+        pytest.param("~", "/", id="bare"),
+    ],
+)
+def test_ini_tilde_root_home(value: str, expected: str) -> None:
+    config = IniConfig(env={"VIRTUALENV_CONFIG_FILE": value, "HOME": "/"})
+
+    assert config.config_file == Path(expected)
+    assert str(config.config_file) == expected
+
+
 def test_ini_uses_callers_home(home: Path, tmp_path: Path) -> None:
     (home / "conf.ini").write_text("[virtualenv]\nclear = True\n", encoding="utf-8")
     (tmp_path / "conf.ini").write_text("[virtualenv]\nprompt = caller\n", encoding="utf-8")

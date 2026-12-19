@@ -59,13 +59,7 @@ class IniConfig:
             folder = user_dir(lambda: user_config_dir(appname="virtualenv", appauthor="pypa"))
             config_file = Path(folder) / "virtualenv.ini" if folder is not None else None
         elif config_file == "~" or config_file.startswith(("~/", f"~{os.sep}")):
-            # An unresolved home must not let a project supply options such as clear.
-            variable = "USERPROFILE" if os.name == "nt" else "HOME"
-            home = env.get(variable)
-            # On POSIX expanduser turns an empty HOME into the filesystem root.
-            if home is None and os.environ.get(variable, "~"):
-                home = os.path.expanduser("~")
-            config_file = Path(f"{home}{config_file[1:]}") if home and Path(home).is_absolute() else None
+            config_file = _expand_config_home(config_file, env)
         else:
             config_file = Path(config_file)
         self.config_file: Path | None = config_file
@@ -138,6 +132,22 @@ class IniConfig:
             result = None
         self._cache[cache_key] = result
         return result
+
+
+def _expand_config_home(config_file: str, env: Mapping[str, str]) -> Path | None:
+    # An unresolved home must not let a project supply options such as clear.
+    variable = "USERPROFILE" if os.name == "nt" else "HOME"
+    home = env.get(variable)
+    # On POSIX expanduser turns an empty HOME into the filesystem root.
+    if home is None and os.environ.get(variable, "~"):
+        home = os.path.expanduser("~")
+    if not home or not Path(home).is_absolute():
+        return None
+    tail = config_file[1:].lstrip(f"/{os.sep}")
+    if not tail:
+        return Path(home)
+    # A home of / would otherwise produce //conf.ini, which pathlib keeps as a distinct POSIX root.
+    return Path(f"{home.rstrip(f'/{os.sep}')}{os.sep}{tail}")
 
 
 __all__ = [
