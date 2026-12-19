@@ -33,6 +33,7 @@ from virtualenv.run import cli_run
 from virtualenv.seed.embed.via_app_data.pip_install.base import PipInstall, shell_shebang
 from virtualenv.seed.embed.via_app_data.pip_install.copy import CopyPipInstall
 from virtualenv.seed.embed.via_app_data.pip_install.symlink import SymlinkPipInstall
+from virtualenv.seed.embed.via_app_data.via_app_data import _image_name  # ruff:ignore[import-private-name]  # simplint: ignore[private-import-path]  # image cache key  # fmt: skip
 from virtualenv.seed.wheels.embed import BUNDLE_FOLDER, BUNDLE_SHA256, BUNDLE_SUPPORT, get_embed_wheel
 from virtualenv.util.path import safe_delete, safe_delete_read_only
 from virtualenv.version import __version__
@@ -1263,7 +1264,7 @@ def test_linked_seed_image_refuses_writes_and_can_be_reset(tmp_path: Path, temp_
 @pytest.mark.usefixtures("temp_app_data")
 def test_copied_seed_is_writable_from_read_only_image(tmp_path: Path, temp_app_data: Path) -> None:
     copied: Final[Path] = cli_run(["--activators", "", str(tmp_path / "venv")]).creator.purelib / "pip"
-    image: Final[Path] = next(temp_app_data.rglob("CopyPipV2/*/pip"))
+    image: Final[Path] = next(temp_app_data.rglob("CopyPipV2-*/*/pip"))
 
     modes: Final[list[int]] = [
         path.stat().st_mode & 0o222 for path in (image, image / "__init__.py", copied, copied / "__init__.py")
@@ -1414,7 +1415,8 @@ def test_seed_image_build_failure_leaves_no_partial_image(
     with pytest.raises(RuntimeError, match="No space left on device"):
         cli_run(args, setup_logging=False)
     mocker.stop(patched)
-    installer: Final[str] = {True: "SymlinkPipInstall", False: "CopyPipV2"}[linked]
+    base: Final[str] = {True: "SymlinkPipInstall", False: "CopyPipV2"}[linked]
+    installer: Final[str] = f"{base}-{sys.implementation.cache_tag}"
     images: Final[Path] = next(cache.glob("wheel/*/image/1"))
     left: Final[list[str]] = sorted(i.name for i in [*images.iterdir(), *(images / installer).iterdir()] if i.is_dir())
     purelib: Final[Path] = cli_run(args, setup_logging=False).creator.purelib
@@ -1430,8 +1432,8 @@ def test_seed_image_build_failure_leaves_no_partial_image(
 @pytest.mark.parametrize(
     ("leftover", "files", "kept"),
     [
-        pytest.param("CopyPipV2-{}", ("pip.py",), False, id="killed-build"),
-        pytest.param("CopyPipV2/{}", (), True, id="empty-image"),
+        pytest.param(f"CopyPipV2-{sys.implementation.cache_tag}-{{}}", ("pip.py",), False, id="killed-build"),
+        pytest.param(f"CopyPipV2-{sys.implementation.cache_tag}/{{}}", (), True, id="empty-image"),
     ],
 )
 def test_seed_image_build_replaces_leftovers(tmp_path: Path, leftover: str, files: tuple[str, ...], kept: bool) -> None:
@@ -1518,6 +1520,45 @@ def test_copy_seed_preserves_record_rows(tmp_path: Path, copy_seed_record: tuple
     files: Final[list[PackagePath] | None] = PathDistribution(dist_info).files
     assert files is not None
     assert f"{dist_info.name}/INSTALLER" in {Path(file).as_posix() for file in files}
+
+
+def test_copy_seed_record_lists_free_threaded_bytecode(tmp_path: Path) -> None:
+    wheel: Final[Path] = tmp_path / "pip-99-py3-none-any.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("pip/__init__.py", "")
+        archive.writestr("pip-99.dist-info/METADATA", "Name: pip\nVersion: 99\n")
+        archive.writestr("pip-99.dist-info/RECORD", "pip/__init__.py,,\n")
+        archive.writestr("pip-99.dist-info/entry_points.txt", "[console_scripts]\npip = pip:main\n")
+    session: Final[Session] = cli_run([str(tmp_path / "env"), "--no-seed"], setup_logging=False)
+    interpreter = session.creator.interpreter
+    interpreter.implementation = "CPython"
+    interpreter.free_threaded = True
+    interpreter.version_info = type(interpreter.version_info)(3, 13, 0, "final", 0)
+    image: Final[Path] = tmp_path / "image"
+    CopyPipInstall(wheel, session.creator, image).build_image()
+
+    with (image / "pip-99.dist-info" / "RECORD").open(encoding="utf-8", newline="") as stream:
+        rows = {row[0] for row in csv.reader(stream) if row}
+    # a free-threaded build writes cpython-313t bytecode, so RECORD must name that file, not cpython-313
+    assert (
+        "pip/__pycache__/__init__.cpython-313t.pyc" in rows,
+        "pip/__pycache__/__init__.cpython-313.pyc" in rows,
+    ) == (True, False)
+
+
+def test_seed_image_name_separates_bytecode_tags(tmp_path: Path) -> None:
+    session: Final[Session] = cli_run([str(tmp_path / "env"), "--no-seed"], setup_logging=False)
+    interpreter = session.creator.interpreter
+    interpreter.implementation = "CPython"
+    interpreter.version_info = type(interpreter.version_info)(3, 13, 0, "final", 0)
+    interpreter.free_threaded = False
+    regular = _image_name(CopyPipInstall, interpreter)
+    interpreter.free_threaded = True
+    free_threaded = _image_name(CopyPipInstall, interpreter)
+    interpreter.implementation = "PyPy"
+    interpreter.free_threaded = False
+    pypy = _image_name(CopyPipInstall, interpreter)
+    assert (regular, free_threaded, pypy) == ("CopyPipV2-cpython-313", "CopyPipV2-cpython-313t", "CopyPipV2-pypy-313")
 
 
 @pytest.fixture(
