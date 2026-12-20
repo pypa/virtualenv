@@ -1849,3 +1849,26 @@ def test_do_update_finding_nothing_new_skips_yank_check(
 
     assert [v.filename for v in UpdateLog.from_app_data(app_data, "pip", MIN).versions] == [logged.name]
     index.assert_not_called()
+
+
+def test_new_version_equality_requires_same_type() -> None:
+    class SubNewVersion(NewVersion):
+        pass
+
+    version = NewVersion("pip-1.0-py3-none-any.whl", _UP_NOW, None, "manual")
+    assert version == NewVersion(version.filename, _UP_NOW, None, "manual")
+    assert version != NewVersion(version.filename, _UP_NOW, None, "periodic")
+    assert version != SubNewVersion(version.filename, _UP_NOW, None, "manual")
+
+
+def test_new_version_reflected_equality(mocker: MockerFixture) -> None:
+    assert NewVersion("pip-1.0-py3-none-any.whl", _UP_NOW, None, "manual") == mocker.ANY
+
+
+def test_new_version_reflected_inequality() -> None:
+    class Comparator:
+        def __ne__(self, other: object) -> bool:
+            return other is not version
+
+    version = NewVersion("pip-1.0-py3-none-any.whl", _UP_NOW, None, "manual")
+    assert (version != Comparator()) is False

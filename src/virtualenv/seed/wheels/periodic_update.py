@@ -407,12 +407,9 @@ class NewVersion:  # ruff:ignore[eq-without-hash]
 
     def __eq__(self, other: object) -> bool:
         # exact type match on purpose, so a subclass never compares equal
-        return type(self) == type(other) and all(  # ruff:ignore[type-comparison]
-            getattr(self, k) == getattr(other, k) for k in ["filename", "release_date", "found_date", "source"]
-        )
-
-    def __ne__(self, other: object) -> bool:
-        return not (self == other)
+        if type(self) is not type(other):
+            return NotImplemented
+        return all(getattr(self, k) == getattr(other, k) for k in ["filename", "release_date", "found_date", "source"])
 
     @property
     def wheel(self) -> Wheel:
