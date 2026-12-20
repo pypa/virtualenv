@@ -1849,3 +1849,36 @@ def test_do_update_finding_nothing_new_skips_yank_check(
 
     assert [v.filename for v in UpdateLog.from_app_data(app_data, "pip", MIN).versions] == [logged.name]
     index.assert_not_called()
+
+
+def test_new_version_equality_and_not_implemented() -> None:
+    from unittest.mock import ANY  # ruff:ignore[import-outside-top-level]  # used only in this test
+
+    class SubNewVersion(NewVersion):
+        pass
+
+    version = NewVersion("pip-1.0-py3-none-any.whl", _UP_NOW, None, "manual")
+    assert version == NewVersion("pip-1.0-py3-none-any.whl", _UP_NOW, None, "manual")
+    assert version != NewVersion("pip-2.0-py3-none-any.whl", _UP_NOW, None, "manual")
+    assert version != SubNewVersion("pip-1.0-py3-none-any.whl", _UP_NOW, None, "manual")
+    assert type(version).__eq__(version, "other") is NotImplemented  # ruff:ignore[unnecessary-dunder-call]  # checks protocol
+    assert type(version).__ne__(version, "other") is NotImplemented  # ruff:ignore[unnecessary-dunder-call]  # checks protocol
+    assert version == ANY
+    assert (version != ANY) is False
+
+    class Comparator:  # ruff:ignore[eq-without-hash]  # unhashed test double
+        def __init__(self) -> None:
+            self.calls: list[str] = []
+
+        def __eq__(self, other: object) -> bool:
+            self.calls.append("eq")
+            return other is version
+
+        def __ne__(self, other: object) -> bool:
+            self.calls.append("ne")
+            return other is version
+
+    comparator = Comparator()
+    assert (version == comparator) is True
+    assert (version != comparator) is True
+    assert comparator.calls == ["eq", "ne"]
