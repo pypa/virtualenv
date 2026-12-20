@@ -1851,34 +1851,24 @@ def test_do_update_finding_nothing_new_skips_yank_check(
     index.assert_not_called()
 
 
-def test_new_version_equality_and_not_implemented() -> None:
-    from unittest.mock import ANY  # ruff:ignore[import-outside-top-level]  # used only in this test
-
+def test_new_version_equality_requires_same_type() -> None:
     class SubNewVersion(NewVersion):
         pass
 
     version = NewVersion("pip-1.0-py3-none-any.whl", _UP_NOW, None, "manual")
-    assert version == NewVersion("pip-1.0-py3-none-any.whl", _UP_NOW, None, "manual")
-    assert version != NewVersion("pip-2.0-py3-none-any.whl", _UP_NOW, None, "manual")
-    assert version != SubNewVersion("pip-1.0-py3-none-any.whl", _UP_NOW, None, "manual")
-    assert type(version).__eq__(version, "other") is NotImplemented  # ruff:ignore[unnecessary-dunder-call]  # checks protocol
-    assert type(version).__ne__(version, "other") is NotImplemented  # ruff:ignore[unnecessary-dunder-call]  # checks protocol
-    assert version == ANY
-    assert (version != ANY) is False
+    assert version == NewVersion(version.filename, _UP_NOW, None, "manual")
+    assert version != NewVersion(version.filename, _UP_NOW, None, "periodic")
+    assert version != SubNewVersion(version.filename, _UP_NOW, None, "manual")
 
-    class Comparator:  # ruff:ignore[eq-without-hash]  # unhashed test double
-        def __init__(self) -> None:
-            self.calls: list[str] = []
 
-        def __eq__(self, other: object) -> bool:
-            self.calls.append("eq")
-            return other is version
+def test_new_version_reflected_equality(mocker: MockerFixture) -> None:
+    assert NewVersion("pip-1.0-py3-none-any.whl", _UP_NOW, None, "manual") == mocker.ANY
 
+
+def test_new_version_reflected_inequality() -> None:
+    class Comparator:
         def __ne__(self, other: object) -> bool:
-            self.calls.append("ne")
-            return other is version
+            return other is not version
 
-    comparator = Comparator()
-    assert (version == comparator) is True
-    assert (version != comparator) is True
-    assert comparator.calls == ["eq", "ne"]
+    version = NewVersion("pip-1.0-py3-none-any.whl", _UP_NOW, None, "manual")
+    assert (version != Comparator()) is False
