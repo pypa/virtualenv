@@ -23,6 +23,7 @@ __lazy_modules__ = [
     "virtualenv.config.env_var",
     "virtualenv.info",
     "virtualenv.util.subprocess",
+    "zipfile",
     f"{__spec__.parent}.embed",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
     f"{__spec__.parent}.index",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
     f"{__spec__.parent}.util",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
@@ -35,6 +36,7 @@ import os
 import re
 import ssl
 import sys
+import zipfile
 from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
@@ -80,7 +82,7 @@ UPDATE_ABORTED_DELAY: Final[timedelta] = timedelta(hours=1)  # simplint: ignore[
 
 
 # from_bundle passes these inputs through, and the update needs each one
-def periodic_update(  # ruff:ignore[too-many-arguments]
+def periodic_update(  # ruff:ignore[too-many-arguments, complex-structure]  # the cached update check adds one branch to the existing lookup
     distribution: str,
     of_version: str | None,
     for_py_version: str,
@@ -89,6 +91,8 @@ def periodic_update(  # ruff:ignore[too-many-arguments]
     app_data: AppData,
     do_periodic_update: bool,
     env: Mapping[str, str],
+    *,
+    compatible_version: str | None = None,
 ) -> Wheel | None:
     """Return the wheel to seed with, starting a background update of the bundled wheels when one is due.
 
@@ -100,6 +104,7 @@ def periodic_update(  # ruff:ignore[too-many-arguments]
     :param app_data: the application data folder
     :param do_periodic_update: ``True`` to check for updates in the background
     :param env: the environment variables for the update
+    :param compatible_version: the full interpreter version for ``Requires-Python``, ``for_py_version`` when omitted
 
     :returns: the wheel to seed with, possibly a newer one that was already downloaded
 
@@ -115,9 +120,12 @@ def periodic_update(  # ruff:ignore[too-many-arguments]
         custom = app_data.for_wheel_index(env, cached_custom=True)
         if custom.embed_update_log(distribution, for_py_version).exists():
             stores.append(custom)
+    # the update log is keyed by the release series, so a cached update can still reject this patch version
+    admitted = compatible_version or for_py_version
+    now = datetime.now(tz=timezone.utc)
     for store in stores:
         log = UpdateLog.from_app_data(store, distribution, for_py_version)
-        if (version := _select_version(log, of_version, wheel, datetime.now(tz=timezone.utc))) is None:
+        if (version := _select_version(log, of_version, wheel, now)) is None:
             continue
         path = store.house / version.filename
         if not path.is_file():
@@ -126,6 +134,8 @@ def periodic_update(  # ruff:ignore[too-many-arguments]
         selected = Wheel(path, cache_name=version.filename)
         if store.wheel_index != "pypi" and selected.sha256 != path.parent.name:
             LOGGER.warning("cached wheel %s has changed", path)
+            continue
+        if _rejects_python(selected, admitted):
             continue
         if store is not app_data:
             LOGGER.warning("using unverified custom-index wheel %s from the selected app-data directory", selected.name)
@@ -480,6 +490,14 @@ def _select_version(u_log: UpdateLog, of_version: str | None, wheel: Wheel | Non
             if version.use(now, ignore_grace_period_minor):
                 return version
     return None
+
+
+def _rejects_python(wheel: Wheel, admitted: str) -> bool:
+    # placeholder files in tests are not zip wheels; only reject a readable wheel that excludes this Python
+    if not zipfile.is_zipfile(wheel.path) or wheel.support_py(admitted):
+        return False
+    LOGGER.debug("skip cached wheel %s, it does not support Python %s", wheel.path, admitted)
+    return True
 
 
 def add_wheel_to_update_log(wheel: Wheel, for_py_version: str, app_data: AppData) -> None:

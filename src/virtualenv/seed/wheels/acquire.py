@@ -68,17 +68,21 @@ def get_wheel(  # ruff:ignore[too-many-arguments]
     app_data: AppData,
     do_periodic_update: bool,
     env: Mapping[str, str],
+    *,
+    compatible_version: str | None = None,
 ) -> Wheel | None:
     """Get a wheel with the given distribution-version-for_py_version trio, by using the extra search dir + download.
 
     :param distribution: the distribution name, for example ``pip``
     :param version: the requested version, ``None`` when unpinned
-    :param for_py_version: the Python version the wheel must support, as ``major.minor``
+    :param for_py_version: the Python version the bundle and the update log are keyed by, as ``major.minor``
     :param search_dirs: extra directories searched for a wheel before downloading
     :param download: ``True`` to download the wheel when neither the bundle nor the search dirs have one
     :param app_data: the application data folder
     :param do_periodic_update: ``True`` to check the index for a wheel newer than the bundled one
     :param env: the environment variables the download runs with
+    :param compatible_version: the full interpreter version for ``Requires-Python`` and ``pip download``, the series
+        when omitted
 
     :returns: the wheel, or ``None`` when none could be acquired
 
@@ -86,10 +90,20 @@ def get_wheel(  # ruff:ignore[too-many-arguments]
     # not all wheels are compatible with all python versions, so we need to py version qualify it
     app_data = app_data.for_wheel_index(env)
     wheel = None
+    admitted = compatible_version or for_py_version
 
     if not download or version != Version.bundle:
         # 1. acquire from bundle
-        wheel = from_bundle(distribution, version, for_py_version, search_dirs, app_data, do_periodic_update, env)
+        wheel = from_bundle(
+            distribution,
+            version,
+            for_py_version,
+            search_dirs,
+            app_data,
+            do_periodic_update,
+            env,
+            compatible_version=admitted,
+        )
 
     if download and wheel is None and version != Version.embed:
         # 2. download from the internet
@@ -97,7 +111,7 @@ def get_wheel(  # ruff:ignore[too-many-arguments]
             wheel = download_wheel(
                 distribution=distribution,
                 version_spec=Version.as_version_spec(version),
-                for_py_version=for_py_version,
+                for_py_version=admitted,
                 search_dirs=search_dirs,
                 app_data=app_data,
                 to_folder=app_data.house,
@@ -108,7 +122,16 @@ def get_wheel(  # ruff:ignore[too-many-arguments]
             if version != Version.bundle:
                 raise
             LOGGER.warning("%s, seeding the bundled %s instead", exception, distribution)
-            return from_bundle(distribution, version, for_py_version, search_dirs, app_data, do_periodic_update, env)
+            return from_bundle(
+                distribution,
+                version,
+                for_py_version,
+                search_dirs,
+                app_data,
+                do_periodic_update,
+                env,
+                compatible_version=admitted,
+            )
         if (
             wheel is not None
             and app_data.can_update
@@ -193,7 +216,8 @@ def download_wheel(  # ruff:ignore[too-many-arguments]
             "--only-binary=:all:",
             "--no-deps",
             "--python-version",
-            for_py_version,
+            # pip accepts at most three numeric components, so a pre-release tag stays in our own check below
+            match.group(0) if (match := _PIP_PYTHON_VERSION.match(for_py_version)) else for_py_version,
             "-d",
             staging,
             to_download,
@@ -231,14 +255,20 @@ def _check_version_spec(version_spec: str | None) -> None:
 
 
 def pip_wheel_env_run(
-    search_dirs: list[Path], app_data: AppData, env: Mapping[str, str], for_py_version: str | None = None
+    search_dirs: list[Path],
+    app_data: AppData,
+    env: Mapping[str, str],
+    for_py_version: str | None = None,
+    *,
+    compatible_version: str | None = None,
 ) -> dict[str, str]:
     """Build the environment that runs pip from the cached wheels, with the options that keep it offline.
 
     :param search_dirs: the folders searched for wheels
     :param app_data: the application data folder
     :param env: the environment variables to extend
-    :param for_py_version: the version of the Python that runs pip, defaults to the running interpreter
+    :param for_py_version: the ``major.minor`` version of the Python that runs pip, defaults to the running interpreter
+    :param compatible_version: the full interpreter version for ``Requires-Python``, the series when omitted
 
     :returns: the environment variables to run pip with
 
@@ -262,6 +292,7 @@ def pip_wheel_env_run(
         app_data=app_data,
         do_periodic_update=False,
         env=env,
+        compatible_version=compatible_version,
     )
     if wheel is None:
         msg = "could not find the embedded pip"
@@ -289,6 +320,7 @@ def _downloaded_wheel(folder: Path, distribution: str, version_spec: str | None)
 
 
 _CHECK_VERSION_SPEC_PATTERN: Final[re.Pattern[str]] = re.compile(r"(?:==|<)[A-Za-z0-9._+!-]+")
+_PIP_PYTHON_VERSION: Final[re.Pattern[str]] = re.compile(r"\d+\.\d+\.\d+")
 
 
 def find_compatible_in_house(

@@ -40,7 +40,7 @@ from zipfile import ZipFile
 
 from virtualenv.seed.wheels import get_wheel, pip_wheel_env_run
 from virtualenv.seed.wheels.acquire import PIP_RUN
-from virtualenv.seed.wheels.util import Version
+from virtualenv.seed.wheels.util import Version, python_version
 from virtualenv.util.path import write_file
 from virtualenv.util.subprocess import LogCmd
 
@@ -75,11 +75,15 @@ class PipInvoke(BaseEmbed):
         """
         if not self.enabled:
             return
+        # the bundle and the app-data log stay on major.minor; Requires-Python needs the patch version
         for_py_version: Final[str] = creator.interpreter.version_release_str
-        with self.get_pip_install_cmd(creator.exe, for_py_version) as cmd:
+        compatible: Final[str] = python_version(creator.interpreter.version_info)
+        with self.get_pip_install_cmd(creator.exe, for_py_version, compatible) as cmd:
             record_names: Final[list[str]] = self._detach_links(creator)
             # pip runs under the interpreter of the environment, so it must be a pip that supports that version
-            env = pip_wheel_env_run(self.extra_search_dir, self.app_data, self.env, for_py_version)
+            env = pip_wheel_env_run(
+                self.extra_search_dir, self.app_data, self.env, for_py_version, compatible_version=compatible
+            )
             # pip reads PIP_PYTHON before it applies --isolated.
             env = {key: value for key, value in env.items() if not key.upper().startswith("PIP_")}
             env["PIP_CONFIG_FILE"] = os.devnull
@@ -88,11 +92,14 @@ class PipInvoke(BaseEmbed):
             self._rewrite_launchers(creator, record_names)
 
     @contextmanager
-    def get_pip_install_cmd(self, exe: Path, for_py_version: str) -> Generator[list[str], None, None]:
+    def get_pip_install_cmd(
+        self, exe: Path, for_py_version: str, compatible_version: str | None = None
+    ) -> Generator[list[str], None, None]:
         """Yield the pip command that installs the seed packages for the given interpreter version.
 
         :param exe: the Python executable of the environment
-        :param for_py_version: the Python version to install for
+        :param for_py_version: the ``major.minor`` version the bundle is selected for
+        :param compatible_version: the full interpreter version for ``Requires-Python``, the series when omitted
 
         :raises RuntimeError: when no wheel is found for a distribution
 
@@ -130,6 +137,7 @@ class PipInvoke(BaseEmbed):
                     app_data=self.app_data,
                     do_periodic_update=self.periodic_update,
                     env=self.env,
+                    compatible_version=compatible_version,
                 )
                 if wheel is None:
                     msg: Final[str] = f"could not get wheel for distribution {dist}"

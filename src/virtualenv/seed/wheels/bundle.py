@@ -28,6 +28,8 @@ def from_bundle(  # ruff:ignore[too-many-arguments]
     app_data: AppData,
     do_periodic_update: bool,
     env: Mapping[str, str],
+    *,
+    compatible_version: str | None = None,
 ) -> Wheel | None:
     """Load the bundled wheel to a cache directory.
 
@@ -38,21 +40,34 @@ def from_bundle(  # ruff:ignore[too-many-arguments]
     :param app_data: the application data folder
     :param do_periodic_update: ``True`` to check the index for a wheel newer than the bundled one
     :param env: the environment variables the update check runs with
+    :param compatible_version: the full interpreter version for ``Requires-Python``, ``for_py_version`` when omitted
 
     :returns: the wheel to seed with, or ``None`` when there is none
 
     """
     of_version = Version.of_version(version)
     wheel = load_embed_wheel(app_data, distribution, for_py_version, of_version)
+    # the update log is keyed by the release series; only the search-dir check needs the patch version
+    admitted = compatible_version or for_py_version
 
     if version != Version.embed:
         # 2. check if we have upgraded embed
         if app_data.can_update:
             per = do_periodic_update
-            wheel = periodic_update(distribution, of_version, for_py_version, wheel, search_dirs, app_data, per, env)
+            wheel = periodic_update(
+                distribution,
+                of_version,
+                for_py_version,
+                wheel,
+                search_dirs,
+                app_data,
+                per,
+                env,
+                compatible_version=admitted,
+            )
 
         # 3. acquire from extra search dir
-        found_wheel = from_dir(distribution, of_version, for_py_version, search_dirs)
+        found_wheel = from_dir(distribution, of_version, admitted, search_dirs)
         if found_wheel is not None and (wheel is None or found_wheel.parsed_version > wheel.parsed_version):
             wheel = found_wheel
     return wheel

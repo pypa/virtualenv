@@ -14,9 +14,11 @@ __lazy_modules__ = [
 
 import hashlib
 import logging
+import re
 import zlib
 from email.parser import HeaderParser
 from operator import attrgetter
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 from zipfile import BadZipFile, ZipFile
 
@@ -28,6 +30,46 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 _LOGGER: Final[logging.Logger] = logging.getLogger(__name__)
+_SERIES: Final[re.Pattern[str]] = re.compile(r"(?P<major>\d+)\.(?P<minor>\d+)")
+_PRE_RELEASE: Final[MappingProxyType[str, str]] = MappingProxyType({"alpha": "a", "beta": "b", "candidate": "rc"})
+
+
+def python_series(version: str) -> str:
+    """Return the ``major.minor`` series of a Python version string.
+
+    :param version: a version such as ``3.13``, ``3.13.7`` or ``3.14.0rc1``
+
+    :returns: the leading ``major.minor``, or ``version`` when it does not start that way
+
+    """
+    matched = _SERIES.match(version)
+    return f"{matched.group('major')}.{matched.group('minor')}" if matched else version
+
+
+def python_version(version_info: tuple[int, int, int, str, int]) -> str:
+    """Return the PEP 440 version of an interpreter, including a pre-release tag.
+
+    ``major.minor`` alone is not enough for ``Requires-Python``: packaging compares it as micro ``0``, so ``>=3.12.1``
+    rejects Python 3.12.1 and ``<3.12.1`` accepts Python 3.12.7.
+
+    :param version_info: ``major``, ``minor``, ``micro``, ``releaselevel``, ``serial``, as from ``sys.version_info``
+
+    :returns: the version, for example ``3.13.7`` or ``3.14.0rc1``
+
+    """
+    releaselevel_index = 3
+    major, minor, micro = version_info[:releaselevel_index]
+    release = f"{major}.{minor}.{micro}"
+    level = getattr(version_info, "releaselevel", None)
+    if level is None and len(version_info) > releaselevel_index:
+        level = version_info[releaselevel_index]
+    if (suffix := _PRE_RELEASE.get(str(level))) is None:
+        return release
+    serial = getattr(version_info, "serial", None)
+    serial_index = 4
+    if serial is None and len(version_info) > serial_index:
+        serial = version_info[serial_index]
+    return f"{release}{suffix}{serial}"
 
 
 def discover_wheels(from_folder: Path, distribution: str, version: str | None, for_py_version: str) -> list[Wheel]:
@@ -36,7 +78,7 @@ def discover_wheels(from_folder: Path, distribution: str, version: str | None, f
     :param from_folder: the folder to search
     :param distribution: the distribution name
     :param version: the version to match, ``None`` for any version
-    :param for_py_version: the Python version the wheel must support
+    :param for_py_version: the Python version the wheel must support, ``major.minor`` or a full version
 
     :returns: the matching wheels, sorted by version, newest first
 
@@ -133,9 +175,12 @@ class Wheel:
         return self.path.name
 
     def support_py(self, py_version: str) -> bool:
-        """Check whether ``Requires-Python`` admits ``py_version``, a ``major.minor`` string.
+        """Check whether ``Requires-Python`` admits ``py_version``.
 
-        :param py_version: the Python version to check, as ``major.minor``
+        A ``major.minor`` string is compared as micro ``0``. Pass the full interpreter version to honor patch and
+        pre-release bounds.
+
+        :param py_version: the Python version to check, ``major.minor`` or a full PEP 440 version
 
         :returns: ``True`` when the wheel admits the version or declares no requirement, ``False`` otherwise
 
@@ -269,4 +314,6 @@ __all__ = [
     "Version",
     "Wheel",
     "discover_wheels",
+    "python_series",
+    "python_version",
 ]

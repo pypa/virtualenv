@@ -11,6 +11,7 @@ __lazy_modules__ = [
     "traceback",
     "virtualenv.info",
     "virtualenv.seed.wheels",
+    "virtualenv.seed.wheels.util",
     f"{__spec__.parent}.pip_install.copy",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
     f"{__spec__.parent}.pip_install.symlink",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
 ]
@@ -30,6 +31,7 @@ from typing import TYPE_CHECKING, Final
 from virtualenv.info import fs_supports_symlink
 from virtualenv.seed.embed.base_embed import BaseEmbed
 from virtualenv.seed.wheels import get_wheel
+from virtualenv.seed.wheels.util import python_version
 
 from .pip_install.copy import CopyPipInstall
 from .pip_install.symlink import SymlinkPipInstall
@@ -152,7 +154,9 @@ class FromAppData(BaseEmbed):
         name_to_whl, lock, fail = {}, Lock(), {}
 
         def _get(distribution: str, version: str | None) -> None:
+            # the bundle and the app-data log stay on major.minor; Requires-Python needs the patch version
             for_py_version = creator.interpreter.version_release_str
+            compatible = python_version(creator.interpreter.version_info)
             # get_wheel returns None without raising when it acquires no wheel, which must fail like a raised error
             failure = RuntimeError(f"could not get wheel for distribution {distribution}")
             result = None
@@ -168,6 +172,7 @@ class FromAppData(BaseEmbed):
                         app_data=self.app_data,
                         do_periodic_update=self.periodic_update,
                         env=self.env,
+                        compatible_version=compatible,
                     )
                     if result is not None:
                         failure = None

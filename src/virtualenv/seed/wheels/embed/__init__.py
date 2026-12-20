@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Final
 
 from virtualenv.info import IS_ZIPAPP, ROOT
-from virtualenv.seed.wheels.util import Wheel
+from virtualenv.seed.wheels.util import Wheel, python_series
 
 #: The folder holding the bundled seed wheels.
 BUNDLE_FOLDER: Final[Path] = Path(__file__).absolute().parent
@@ -78,8 +78,8 @@ def get_embed_wheel(distribution: str, for_py_version: str | None) -> Wheel | No
     """Return the bundled wheel that ships with virtualenv for a given distribution and Python version.
 
     :param distribution: project name of the seed package, for example ``pip`` or ``setuptools``.
-    :param for_py_version: major.minor Python version string the environment will be created for, or ``None`` to use the
-        newest bundle.
+    :param for_py_version: major.minor Python version string the environment will be created for, or a longer version
+        whose leading series is used, or ``None`` to use the newest bundle.
 
     :returns: a :class:`Wheel` pointing at the verified bundled file, or ``None`` when no wheel is bundled for the
         requested combination, including target versions below the oldest bundled one.
@@ -87,6 +87,9 @@ def get_embed_wheel(distribution: str, for_py_version: str | None) -> Wheel | No
     :raises RuntimeError: if the bundled wheel on disk fails SHA-256 verification.
 
     """
+    # a full version such as 3.13.7 must still find the 3.13 bundle; comparing the extra component would miss it
+    if for_py_version is not None:
+        for_py_version = python_series(for_py_version)
     if for_py_version is None or _release_tuple(for_py_version) > _release_tuple(MAX):
         # no specific target, or a Python newer than anything bundled: reuse the newest bundle
         mapping = BUNDLE_SUPPORT[MAX]
