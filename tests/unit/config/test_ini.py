@@ -395,3 +395,13 @@ def test_app_data_home_override_ignores_working_tree(
         [tmp_path / "~/wheels"],
     )
     assert sentinel.read_text(encoding="utf-8") == "keep"
+
+
+@pytest.mark.skipif(not IS_WIN, reason="Windows paths can have a root without a drive")
+def test_app_data_home_without_drive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("USERPROFILE", str(tmp_path).removeprefix(tmp_path.drive))
+
+    session: Final[Session] = session_via_cli(["venv", "--app-data", "~/cache"])
+
+    assert str(session.seeder.app_data) == str(tmp_path / "~/cache")
