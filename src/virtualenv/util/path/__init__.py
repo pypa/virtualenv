@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 __lazy_modules__ = [
+    "pathlib",
     f"{__spec__.parent}._permission",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
     f"{__spec__.parent}._sync",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
     f"{__spec__.parent}._win",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
 ]
 
 import os
+from pathlib import Path
 
 from ._permission import make_exe, make_tree_read_only, owner_executable_mode, set_tree
 from ._sync import (
@@ -31,7 +33,12 @@ def expand_home(value: str) -> str:
 
     """
     if value == "~" or value.startswith(("~/", f"~{os.sep}")):
-        return os.path.expanduser(value)
+        # An empty HOME turns ~/cache into /cache before we can check the expanded path.
+        home = os.environ.get("USERPROFILE" if os.name == "nt" else "HOME")
+        if home is not None and not Path(home).is_absolute():
+            return value
+        expanded = os.path.expanduser(value)
+        return expanded if Path(expanded).is_absolute() else value
     return value
 
 

@@ -337,6 +337,10 @@ Use ``--app-data`` for an explicit cache location:
 
     $ virtualenv --app-data /path/to/cache venv
 
+For ``--app-data`` and ``--extra-search-dir``, virtualenv expands a leading ``~/`` only for an absolute home directory.
+If ``HOME`` (``USERPROFILE`` on Windows) is empty or relative, ``--app-data "~/cache"`` uses a literal ``~`` directory
+under the working directory. Quote the path so your shell leaves ``~`` for virtualenv to expand.
+
 An empty or whitespace-only ``--app-data`` value is an error, as is a whitespace-only ``VIRTUALENV_APP_DATA``. Check
 shell variables before using ``--app-data "$CACHE"``, especially with ``--reset-app-data``, which deletes the selected
 cache. The reset fails if the cache is your home directory or one of its parents.
