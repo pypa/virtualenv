@@ -365,3 +365,33 @@ def test_named_user_paths_stay_relative(tmp_path: Path) -> None:
         str(work / "~root/cache"),
         [work / "~root/wheels"],
     )
+
+
+@pytest.mark.parametrize(
+    "directory",
+    [pytest.param(".", id="relative"), pytest.param("", id="empty"), pytest.param("C:", id="drive-relative")],
+)
+def test_app_data_home_override_ignores_working_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, directory: str
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", directory)
+    monkeypatch.setenv("USERPROFILE", directory)
+    (tmp_path / "cache").mkdir()
+    (tmp_path / "~/wheels").mkdir(parents=True)
+    (sentinel := tmp_path / "cache" / "keep.txt").write_text("keep", encoding="utf-8")
+
+    session: Final[Session] = session_via_cli([
+        "venv",
+        "--app-data",
+        "~/cache",
+        "--extra-search-dir",
+        "~/wheels",
+        "--reset-app-data",
+    ])
+
+    assert (str(session.seeder.app_data), session.seeder.extra_search_dir) == (
+        str(tmp_path / "~/cache"),
+        [tmp_path / "~/wheels"],
+    )
+    assert sentinel.read_text(encoding="utf-8") == "keep"
