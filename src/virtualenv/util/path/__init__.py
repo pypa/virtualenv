@@ -31,7 +31,14 @@ def expand_home(value: str) -> str:
 
     """
     if value == "~" or value.startswith(("~/", f"~{os.sep}")):
-        return os.path.expanduser(value)
+        # An empty or relative home must not turn the path into the filesystem root or a folder in the working
+        # tree, which --reset-app-data would then delete; keep the literal ~ folder instead, as the config file
+        # lookup already does for VIRTUALENV_CONFIG_FILE.
+        home = os.environ.get("USERPROFILE" if os.name == "nt" else "HOME")
+        if home is not None and not os.path.isabs(home):
+            return value
+        expanded = os.path.expanduser(value)
+        return expanded if os.path.isabs(expanded) else value
     return value
 
 
