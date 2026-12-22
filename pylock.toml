@@ -875,27 +875,27 @@ sha256 = "93ebae3f7d1cd0ce5e49cdc8df2e83c54596fe2f1971767738efb78f43e4032b"
 
 [[packages]]
 name = "distlib"
-version = "0.4.5"
+version = "0.4.4"
 marker = "\"dev\" in dependency_groups or \"docs\" in dependency_groups or \"lint\" in dependency_groups or \"project-runtime\" in dependency_groups or \"release\" in dependency_groups or \"release-build\" in dependency_groups or \"tasks\" in dependency_groups"
 index = "https://pypi.org/simple/"
 
 [packages.sdist]
-name = "distlib-0.4.5.tar.gz"
-upload-time = 2026-12-10T09:04:48.215696+00:00
-url = "https://files.pythonhosted.org/packages/45/30/f92307340139a1313826cf048b116353d3d188b2df690f4c67cfbcfd23e2/distlib-0.4.5.tar.gz"
-size = 630436
+name = "distlib-0.4.4.tar.gz"
+upload-time = 2026-10-16T13:56:34.203008+00:00
+url = "https://files.pythonhosted.org/packages/68/bc/d36966de7304047a1001a7559fbf266c464bb5d8cc85464536ef8c9bcc32/distlib-0.4.4.tar.gz"
+size = 621304
 
 [packages.sdist.hashes]
-sha256 = "0e40821787eb8831fad1a5a240bc1492f4b206dac47b2f6307576109a6539020"
+sha256 = "ca4175b4ac7f71223cc30ed7248c45d2b38c2439d8ee6e498ab67ed63cf3508d"
 
 [[packages.wheels]]
-name = "distlib-0.4.5-py2.py3-none-any.whl"
-upload-time = 2026-12-10T09:04:46.775089+00:00
-url = "https://files.pythonhosted.org/packages/1d/d5/c1a09b870fda9602ec8fd697dbf9db64c326221326739df18e40dc3c8e25/distlib-0.4.5-py2.py3-none-any.whl"
-size = 474094
+name = "distlib-0.4.4-py2.py3-none-any.whl"
+upload-time = 2026-10-16T13:56:32.053304+00:00
+url = "https://files.pythonhosted.org/packages/c1/2b/238f02a4927fa2e27aa995371d240a468b52e42eae44a678434aff736b38/distlib-0.4.4-py2.py3-none-any.whl"
+size = 472099
 
 [packages.wheels.hashes]
-sha256 = "5ecb9de421959c555a9c322614685c4584c5875030047663ae54042ffca80a61"
+sha256 = "cf09d55b1e85a89576b036aeb71550bfd68320f3f21761ca329eadadad918638"
 
 [[packages]]
 name = "dnspython"
@@ -4931,7 +4931,6 @@ command-line = [
     "--no-cache",
     "--all-groups",
     "--all-extras",
-    "--upgrade",
 ]
 input-path = "pyproject.toml"
 mode = "universal"
@@ -4943,6 +4942,6 @@ platforms = [
 
 [tool.nab.validation]
 version = 1
-all-inputs-sha256 = "0d5f6aeee8e4dc783cd23489855e32fc062c29c443103f41a30eea7524be389f"
+all-inputs-sha256 = "5f4a9ca3d2ef450f7f6112adb3b40d78ddd9d9462d31c35ff6ef3d606d8cc75c"
 selection-inputs-sha256 = "471d68f5295dccf93b3130a679ac8568be996665bbd217d7042d3ff4d5e4c3ec"
-contents-sha256 = "96f41a41e2a76bfb6ca7b60d19b248ce43ac93b7f32d2c6fd0b3fc120a4cd7b4"
+contents-sha256 = "a124a168c6a5adff67f7d4a5b036a71c47f9f2cdeb23e4a9d391cf2289471dfe"

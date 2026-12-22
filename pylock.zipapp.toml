@@ -108,27 +108,27 @@ created-by = "nab"
 
 [[packages]]
 name = "distlib"
-version = "0.4.5"
+version = "0.4.4"
 marker = "\"project-runtime\" in dependency_groups"
 index = "https://pypi.org/simple/"
 
 [packages.sdist]
-name = "distlib-0.4.5.tar.gz"
-upload-time = 2026-12-10T09:04:48.215696+00:00
-url = "https://files.pythonhosted.org/packages/45/30/f92307340139a1313826cf048b116353d3d188b2df690f4c67cfbcfd23e2/distlib-0.4.5.tar.gz"
-size = 630436
+name = "distlib-0.4.4.tar.gz"
+upload-time = 2026-10-16T13:56:34.203008+00:00
+url = "https://files.pythonhosted.org/packages/68/bc/d36966de7304047a1001a7559fbf266c464bb5d8cc85464536ef8c9bcc32/distlib-0.4.4.tar.gz"
+size = 621304
 
 [packages.sdist.hashes]
-sha256 = "0e40821787eb8831fad1a5a240bc1492f4b206dac47b2f6307576109a6539020"
+sha256 = "ca4175b4ac7f71223cc30ed7248c45d2b38c2439d8ee6e498ab67ed63cf3508d"
 
 [[packages.wheels]]
-name = "distlib-0.4.5-py2.py3-none-any.whl"
-upload-time = 2026-12-10T09:04:46.775089+00:00
-url = "https://files.pythonhosted.org/packages/1d/d5/c1a09b870fda9602ec8fd697dbf9db64c326221326739df18e40dc3c8e25/distlib-0.4.5-py2.py3-none-any.whl"
-size = 474094
+name = "distlib-0.4.4-py2.py3-none-any.whl"
+upload-time = 2026-10-16T13:56:32.053304+00:00
+url = "https://files.pythonhosted.org/packages/c1/2b/238f02a4927fa2e27aa995371d240a468b52e42eae44a678434aff736b38/distlib-0.4.4-py2.py3-none-any.whl"
+size = 472099
 
 [packages.wheels.hashes]
-sha256 = "5ecb9de421959c555a9c322614685c4584c5875030047663ae54042ffca80a61"
+sha256 = "cf09d55b1e85a89576b036aeb71550bfd68320f3f21761ca329eadadad918638"
 
 [[packages]]
 name = "filelock"
@@ -332,7 +332,6 @@ command-line = [
     "cpython",
     "pypy",
     "--no-cache",
-    "--upgrade",
 ]
 input-path = "pyproject.toml"
 mode = "universal"
@@ -355,6 +354,6 @@ cli-project-overrides = [
 
 [tool.nab.validation]
 version = 1
-all-inputs-sha256 = "a10ff8616a70c5d4423a6c9bf2ac0ec5e0434b73ab2ff4fb5d3702c1eb033a71"
+all-inputs-sha256 = "fc7cf257f7345ae2bcadd4b296bbdb756fa6cba6a2a300b9446c4bb2430e77a4"
 selection-inputs-sha256 = "ed7e38977cedaec4bec6167f97d5989ce50d4c1586ecbb6144dd2ffd9538813a"
-contents-sha256 = "c72c697f2f94f3ee71492c94f3727c2405f4bd2dc886ee7ee81f9305aab27dc9"
+contents-sha256 = "73646d6b3f11d7e0f4e421080b450fb652ccad5333fe75677702bd39962b8763"
