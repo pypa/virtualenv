@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 
 # the bundle lookup takes each search input separately, as the callers pass them
-def from_bundle(  # ruff:ignore[too-many-arguments]
+def from_bundle(  # ruff:ignore[too-many-parameters]
     distribution: str,
     version: str | None,
     for_py_version: str,

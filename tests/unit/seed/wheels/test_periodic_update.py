@@ -1105,16 +1105,16 @@ def test_do_update_first(tmp_path, mocker, time_freeze) -> None:
     download_wheels = (Wheel(Path(i[0])) for i in pip_version_remote)
 
     # the fake takes the same keywords as acquire.download_wheel
-    def _download_wheel(  # ruff:ignore[too-many-arguments]
+    def _download_wheel(  # ruff:ignore[too-many-parameters]
         distribution,
         # the fake takes the same keywords as acquire.download_wheel, this one does not assert on it
-        version_spec,  # ruff:ignore[unused-function-argument]
+        version_spec,  # ruff:ignore[unused-function-parameter]
         for_py_version,
         search_dirs,
         app_data,
         to_folder,
         # the fake takes the same keywords as acquire.download_wheel, this one does not assert on it
-        env,  # ruff:ignore[unused-function-argument]
+        env,  # ruff:ignore[unused-function-parameter]
     ):
         assert distribution == "pip"
         assert for_py_version == MIN
@@ -1656,7 +1656,7 @@ def test_update_uses_selected_installation_and_environment(
         pytest.param([(0, 2), (0, 1, 1)], None, [(0, 1, 2), (0, 2), (0, 1, 1)], id="index-unreadable"),
     ],
 )
-def test_do_update_drops_yanked_versions(  # ruff:ignore[too-many-arguments]  # fixtures plus the three parameters
+def test_do_update_drops_yanked_versions(  # ruff:ignore[too-many-parameters]  # fixtures plus the three parameters
     app_data: AppDataDiskFolder,
     mocker: MockerFixture,
     time_freeze: Callable[[datetime], None],

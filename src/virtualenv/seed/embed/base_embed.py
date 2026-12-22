@@ -138,7 +138,7 @@ class BaseEmbed(Seeder, ABC):
 
     @classmethod
     # the base hook takes the app data, the embed seeder does not read it
-    def add_parser_arguments(cls, parser: ArgumentParser, interpreter: PythonInfo, app_data: AppData) -> None:  # ruff:ignore[unused-class-method-argument]
+    def add_parser_arguments(cls, parser: ArgumentParser, interpreter: PythonInfo, app_data: AppData) -> None:  # ruff:ignore[unused-class-method-parameter]
         """Add the options that control download and the bundled wheels.
 
         :param parser: the parser to add the options to
@@ -180,10 +180,10 @@ class BaseEmbed(Seeder, ABC):
             help_ = f"version of {distribution} to install as seed: embed, bundle, none or exact version"
             if interpreter.version_info[:2] >= (3, 12) and distribution == "setuptools":
                 # the default is overridden for setuptools on 3.12+, reusing the loop name is intended
-                default = "none"  # ruff:ignore[redefined-loop-name]
+                default = "none"  # ruff:ignore[redefined-for-or-with-target]
             if distribution == "wheel":
                 # the default is overridden for wheel, reusing the loop name is intended
-                default = None  # ruff:ignore[redefined-loop-name]
+                default = None  # ruff:ignore[redefined-for-or-with-target]
                 help_ = SUPPRESS
             parser.add_argument(
                 f"--{distribution}",

@@ -53,7 +53,7 @@ def mock_files(mocker, pathlist, filelist) -> None:
 
 
 # builds a class, so it is named like one
-def MetaPathMock(filelist):  # ruff:ignore[invalid-function-name]
+def MetaPathMock(filelist):  # ruff:ignore[non-lowercase-function-name]
     # Metaclass that creates a `PathMock` class with the `filelist` defined.
     return type("PathMock", (PathMockABC,), {"filelist": filelist})
 

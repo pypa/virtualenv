@@ -113,7 +113,7 @@ def test_returns_python_specified_by_cli(mocker, monkeypatch, session_app_data) 
     ],
 )
 # each parametrized case feeds one argument per field
-def test_cli_replaces_configured_interpreters(  # ruff:ignore[too-many-arguments]
+def test_cli_replaces_configured_interpreters(  # ruff:ignore[too-many-parameters]
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     mocker: MockerFixture,

@@ -31,7 +31,7 @@ class Activator(ABC):
 
     @classmethod
     # the base hook takes the interpreter, this activator supports every one
-    def supports(cls, interpreter: PythonInfo) -> bool:  # ruff:ignore[unused-class-method-argument]
+    def supports(cls, interpreter: PythonInfo) -> bool:  # ruff:ignore[unused-class-method-parameter]
         """Check if the activation script is supported in the given interpreter.
 
         :param interpreter: the interpreter we need to support

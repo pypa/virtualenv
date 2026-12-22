@@ -101,7 +101,7 @@ def run_with_catch(args: Sequence[str] | None = None, env: Mapping[str, str] | N
     try:
         run(args, options, env)
     # any failure is handed to _exit_for_exception, which reports it
-    except (KeyboardInterrupt, SystemExit, Exception) as exception:  # ruff:ignore[blind-except]
+    except (KeyboardInterrupt, SystemExit, Exception) as exception:  # ruff:ignore[catch-exception-or-base-exception]
         try:
             _exit_for_exception(options, exception)
         finally:
