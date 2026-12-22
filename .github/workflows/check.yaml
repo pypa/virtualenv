@@ -409,7 +409,7 @@ jobs:
           persist-credentials: false
       - name: 🛡️ Initialize CodeQL
         id: codeql
-        uses: github/codeql-action/init@v4.39.5
+        uses: github/codeql-action/init@v4.39.7
         with:
           languages: python
       - name: 🎨 Check query formatting
