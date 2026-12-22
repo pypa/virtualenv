@@ -57,7 +57,7 @@ class PathLockBase(ABC):
     @abstractmethod
     @contextmanager
     # the flag is part of the lock_for_key interface that every lock class implements
-    def lock_for_key(self, name: str, no_block: bool = False) -> Generator[None, None, None]:  # ruff:ignore[boolean-default-value-positional-argument]
+    def lock_for_key(self, name: str, no_block: bool = False) -> Generator[None, None, None]:  # ruff:ignore[boolean-positional-parameter-default]
         """Hold the lock of ``name`` within this folder, failing instead of waiting when ``no_block`` is set.
 
         :param name: the key to lock
@@ -123,7 +123,7 @@ class ReentrantFileLock(PathLockBase):
             return lock
 
     # no_block is passed positionally by lock_for_key, the signature stays
-    def _lock_file(self, lock: _CountedFileLock, no_block: bool = False) -> None:  # ruff:ignore[boolean-default-value-positional-argument]
+    def _lock_file(self, lock: _CountedFileLock, no_block: bool = False) -> None:  # ruff:ignore[boolean-positional-parameter-default]
         # multiple processes might be trying to get a first lock... so we cannot check if this directory exist without
         # a lock, but that lock might then become expensive, and it's not clear where that lock should live.
         # Instead here we just ignore if we fail to create the directory.
@@ -154,7 +154,7 @@ class ReentrantFileLock(PathLockBase):
 
     @contextmanager
     # the flag is passed through to _lock_file, so every lock class shares the signature
-    def lock_for_key(self, name: str, no_block: bool = False) -> Generator[None, None, None]:  # ruff:ignore[boolean-default-value-positional-argument]
+    def lock_for_key(self, name: str, no_block: bool = False) -> Generator[None, None, None]:  # ruff:ignore[boolean-positional-parameter-default]
         """Hold the lock for a key, taking it again when this thread already holds it.
 
         :param name: the key to lock
@@ -220,7 +220,7 @@ class _CountedFileLock(FileLock):
         self.count += 1
 
     # force is a flag of the lock API, callers set it by keyword
-    def release(self, force: bool = False) -> None:  # ruff:ignore[boolean-default-value-positional-argument]
+    def release(self, force: bool = False) -> None:  # ruff:ignore[boolean-positional-parameter-default]
         # filelock can finalize an abandoned lock on a thread that cannot take the owner's RLock.
         if force:
             super().release(force=True)
@@ -247,7 +247,7 @@ class NoOpFileLock(PathLockBase):
 
     @contextmanager
     # the no-op lock ignores its arguments, the signature matches the lock interface
-    def lock_for_key(self, name: str, no_block: bool = False) -> Generator[None, None, None]:  # ruff:ignore[unused-method-argument, boolean-default-value-positional-argument]
+    def lock_for_key(self, name: str, no_block: bool = False) -> Generator[None, None, None]:  # ruff:ignore[unused-method-parameter, boolean-positional-parameter-default]
         """Hold no lock, as the folder is read only.
 
         :param name: the key, ignored since no lock is taken
@@ -260,7 +260,7 @@ class NoOpFileLock(PathLockBase):
 
     @contextmanager
     # the no-op lock ignores the name, the signature matches the lock interface
-    def non_reentrant_lock_for_key(self, name: str) -> Generator[None, None, None]:  # ruff:ignore[unused-method-argument]
+    def non_reentrant_lock_for_key(self, name: str) -> Generator[None, None, None]:  # ruff:ignore[unused-method-parameter]
         """Hold no lock, as the folder is read only.
 
         :param name: the key, ignored since no lock is taken

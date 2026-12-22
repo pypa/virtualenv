@@ -229,7 +229,7 @@ class _TableRow(NamedTuple):
 
 
 # the Sphinx role callback signature, this role uses only the raw text
-def literal_data(rawtext, app, of_type, slug, options):  # ruff:ignore[unused-function-argument]
+def literal_data(rawtext, app, of_type, slug, options):  # ruff:ignore[unused-function-parameter]
     # Create a link to a BitBucket resource.
     of_class = of_type.split(".")
     data = getattr(__import__(".".join(of_class[:-1]), fromlist=[of_class[-1]]), of_class[-1])

@@ -198,7 +198,7 @@ class VersionedFindLoad(_VersionPlatformSelect, SourceLoader):  # simplint: igno
         super().__exit__(exc_type, exc_val, exc_tb)
 
     # the meta path protocol passes these, the finder ignores target and path
-    def find_spec(self, fullname: str, path: Any, target: ModuleType | None = None) -> ModuleSpec | None:  # ruff:ignore[unused-method-argument, any-type]
+    def find_spec(self, fullname: str, path: Any, target: ModuleType | None = None) -> ModuleSpec | None:  # ruff:ignore[unused-method-parameter, any-type]
         if self.find_mod(fullname) is not None:
             return spec_from_file_location(name=fullname, loader=self)
         return None

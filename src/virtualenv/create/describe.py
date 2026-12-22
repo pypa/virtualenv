@@ -107,7 +107,7 @@ class Describe:
 
     @classmethod
     # the base hook takes the interpreter, this describer accepts every one
-    def can_describe(cls, interpreter: PythonInfo) -> bool:  # ruff:ignore[unused-class-method-argument]
+    def can_describe(cls, interpreter: PythonInfo) -> bool:  # ruff:ignore[unused-class-method-parameter]
         """Knows means it knows how the output will look.
 
         :param interpreter: the host interpreter to check

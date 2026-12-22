@@ -23,7 +23,7 @@ r"""A rough layout of the current storage goes as:
              ├── debug.py
              └── _virtualenv.py
 
-"""  # ruff:ignore[missing-terminal-punctuation]  # the directory tree is a literal block that ends the docstring
+"""  # ruff:ignore[docstring-summary-without-terminal-punctuation]  # the directory tree is a literal block that ends the docstring
 
 from __future__ import annotations
 
@@ -271,7 +271,7 @@ class JSONStoreDisk(ContentStore, ABC):
         except ValueError:
             bad_format = True
         # an unreadable file is treated as missing, so the read does not fail
-        except Exception:  # ruff:ignore[blind-except, try-except-pass]
+        except Exception:  # ruff:ignore[catch-exception-or-base-exception, try-except-pass]
             pass
         else:
             LOGGER.debug("got %s %s from %s", *self.msg_args)

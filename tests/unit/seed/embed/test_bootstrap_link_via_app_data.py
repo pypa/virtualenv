@@ -1294,7 +1294,7 @@ def _run_parallel_threads(tmp_path):
         try:
             cli_run(["--seeder", "app-data", str(tmp_path / name), "--no-setuptools"])
         # every seeder failure is collected, so the test asserts on all of them together
-        except Exception as exception:  # ruff:ignore[blind-except]
+        except Exception as exception:  # ruff:ignore[catch-exception-or-base-exception]
             exceptions.append(str(exception))
 
     threads = [Thread(target=_run, args=(f"env{i}",)) for i in range(1, 3)]

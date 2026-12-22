@@ -121,7 +121,7 @@ def fix_mach_o(  # simplint: ignore[unexported-public-name]  # existing name
         LOGGER.debug("change Mach-O for %s from %s to %s", exe, current, new)
         _builtin_change_mach_o(max_size)(exe, current, new)
     # install_name_tool is the fallback for any failure of the builtin rewrite
-    except Exception as error:  # ruff:ignore[blind-except]
+    except Exception as error:  # ruff:ignore[catch-exception-or-base-exception]
         LOGGER.warning("Could not call _builtin_change_mac_o: %s. Trying to call install_name_tool instead.", error)
         try:
             subprocess.check_call(["install_name_tool", "-change", current, new, exe])  # ruff:ignore[start-process-with-partial-path]  # the macOS developer tools put it on PATH
@@ -342,7 +342,7 @@ class CPython3macOsBrew(CPython3, CPythonPosix):
 
     @classmethod
     # setup_meta takes the interpreter from the base signature, this meta does not use it
-    def setup_meta(cls, interpreter: PythonInfo) -> BuiltinViaGlobalRefMeta:  # ruff:ignore[unused-class-method-argument]
+    def setup_meta(cls, interpreter: PythonInfo) -> BuiltinViaGlobalRefMeta:  # ruff:ignore[unused-class-method-parameter]
         """Return the metadata for a Homebrew interpreter, which does not depend on the interpreter.
 
         :param interpreter: the host interpreter, unused

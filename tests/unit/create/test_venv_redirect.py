@@ -66,7 +66,7 @@ def test_venv_redirect_opted_out_in_project(project_redirect: Path) -> None:
     ],
 )
 # each parametrized case feeds one argument per field
-def test_venv_redirect_env_var_and_cli(  # ruff:ignore[too-many-arguments]
+def test_venv_redirect_env_var_and_cli(  # ruff:ignore[too-many-parameters]
     project_redirect: Path,
     monkeypatch: pytest.MonkeyPatch,
     env_var: str,

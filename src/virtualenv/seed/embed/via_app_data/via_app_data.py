@@ -135,7 +135,7 @@ class FromAppData(BaseEmbed):
                         # version_info is a VersionInfo, which install types as a plain tuple
                         installer.install(creator.interpreter.version_info)  # ty: ignore[invalid-argument-type]
                 # the failure is stored and raised once every install has finished
-                except Exception:  # ruff:ignore[blind-except]
+                except Exception:  # ruff:ignore[catch-exception-or-base-exception]
                     exceptions[name] = sys.exc_info()
 
             self._run_workers(partial(_install, name, wheel) for name, wheel in name_to_whl.items())

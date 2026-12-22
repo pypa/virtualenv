@@ -128,7 +128,7 @@ class ActivationTester:
         return f'echo "__STEP_{step}__"'
 
     # the base tester defines env with tmp_path, this shell does not use it
-    def env(self, tmp_path):  # ruff:ignore[unused-method-argument]
+    def env(self, tmp_path):  # ruff:ignore[unused-method-parameter]
         env = os.environ.copy()
         # add the current python executable folder to the path so we already have another python on the path
         # also keep the path so the shells (fish, bash, etc can be discovered)
@@ -243,7 +243,7 @@ def raise_on_non_source_class():
 
 
 class RaiseOnNonSourceCall(ActivationTester):
-    def __init__(  # ruff:ignore[too-many-arguments]  # the test double mirrors ActivationTester's constructor
+    def __init__(  # ruff:ignore[too-many-parameters]  # the test double mirrors ActivationTester's constructor
         self,
         of_class,
         session,

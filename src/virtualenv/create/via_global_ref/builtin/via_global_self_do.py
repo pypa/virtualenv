@@ -66,7 +66,7 @@ class ViaGlobalRefVirtualenvBuiltin(ViaGlobalRefApi, VirtualenvBuiltin, ABC):
 
     @classmethod
     # the base hook signature, this meta does not depend on the interpreter
-    def setup_meta(cls, interpreter: PythonInfo) -> BuiltinViaGlobalRefMeta:  # ruff:ignore[unused-class-method-argument]
+    def setup_meta(cls, interpreter: PythonInfo) -> BuiltinViaGlobalRefMeta:  # ruff:ignore[unused-class-method-parameter]
         """Return the metadata for a built-in creator, which does not depend on the interpreter.
 
         :param interpreter: the host interpreter, unused

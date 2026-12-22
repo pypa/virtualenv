@@ -103,7 +103,7 @@ class ViaTemplateActivator(Activator, ABC):
 
     @staticmethod
     # the quoting hook shares its signature with the other quoters, creator is unused
-    def _repr_unicode(creator: Creator, value: str) -> str:  # ruff:ignore[unused-static-method-argument]
+    def _repr_unicode(creator: Creator, value: str) -> str:  # ruff:ignore[unused-static-method-parameter]
         return value  # by default, we just let it be unicode
 
     def as_name(self, template: str) -> str:
@@ -117,7 +117,7 @@ class ViaTemplateActivator(Activator, ABC):
         return template
 
     # the replacement hook signature, subclasses use these arguments
-    def replacements(self, creator: Creator, dest_folder: Path) -> dict[str, str]:  # ruff:ignore[unused-method-argument]
+    def replacements(self, creator: Creator, dest_folder: Path) -> dict[str, str]:  # ruff:ignore[unused-method-parameter]
         """The raw placeholder values shared by the activation scripts.
 
         :param creator: the creator of the environment

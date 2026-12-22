@@ -133,7 +133,7 @@ class GraalPyWindows(GraalPy, WindowsSupports):
 
     @classmethod
     # the base hook signature, the Windows layout has one native library name
-    def _native_lib(cls, lib_dir: Path, platform: str) -> Path:  # ruff:ignore[unused-class-method-argument]
+    def _native_lib(cls, lib_dir: Path, platform: str) -> Path:  # ruff:ignore[unused-class-method-parameter]
         return lib_dir / "pythonvm.dll"
 
     def set_pyenv_cfg(self) -> None:

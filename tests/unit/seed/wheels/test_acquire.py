@@ -387,7 +387,7 @@ def test_get_wheel_unverified_pinned_version_fails(
         pytest.param(None, {"VIRTUALENV_OVERRIDE_APP_DATA": "cache"}, True, id="override"),
     ],
 )
-def test_custom_wheel_offline_lookup_requires_explicit_cache(  # ruff:ignore[too-many-arguments]  # fixtures and cache options
+def test_custom_wheel_offline_lookup_requires_explicit_cache(  # ruff:ignore[too-many-parameters]  # fixtures and cache options
     tmp_path: Path,
     mocker: MockerFixture,
     monkeypatch: pytest.MonkeyPatch,
