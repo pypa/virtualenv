@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Final, NoReturn
 import pytest
 
 import virtualenv
-from virtualenv.__main__ import run_with_catch
+from virtualenv.__main__ import LogSession, run_with_catch
 from virtualenv.util.error import ProcessCallFailedError
 
 if TYPE_CHECKING:
@@ -152,6 +152,25 @@ def test_session_report_full(tmp_path: Path, capsys: pytest.CaptureFixture[str])
         r"  activators .*",
     ]
     _match_regexes(lines, regexes)
+
+
+@pytest.mark.usefixtures("session_app_data")
+def test_session_report_reused_environment(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    session = virtualenv.cli_run([str(tmp_path), "--setuptools", "bundle", "--no-periodic-update"])
+    (session.creator.purelib / "example-1.0.dist-info").mkdir()
+    capsys.readouterr()
+
+    run_with_catch([str(tmp_path), "--no-setuptools", "--no-periodic-update"])
+    out, _ = capsys.readouterr()
+    assert re.search(r"^    added seed packages: pip==[^,\n]+$", out, re.MULTILINE), out
+
+
+def test_session_report_custom_seeder(tmp_path: Path, mocker: MockerFixture) -> None:
+    session = mocker.Mock(activators=[])
+    session.creator.purelib = tmp_path
+    session.seeder.enabled = True
+    (tmp_path / "custom-1.0.dist-info").mkdir()
+    assert "added seed packages: custom==1.0" in str(LogSession(session, 0))
 
 
 def _match_regexes(lines, regexes) -> None:
