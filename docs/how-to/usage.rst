@@ -469,8 +469,8 @@ paths.
  Control seed packages
 ***********************
 
-When you reuse an environment, the built-in seeders list only packages selected for the current run under
-``added seed packages``. For example, ``--no-setuptools`` leaves an existing installation of setuptools out of the summary.
+When you reuse an environment, the built-in seeders list only packages selected for the current run under ``added seed
+packages``. For example, ``--no-setuptools`` leaves an existing installation of setuptools out of the summary.
 
 If you interrupt app-data seeding with Ctrl+C, virtualenv cancels queued work and waits for active workers before
 cleaning up. Press Ctrl+C again to exit the CLI immediately. The environment may be missing seed packages and temporary
