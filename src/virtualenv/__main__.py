@@ -81,10 +81,19 @@ class LogSession:  # simplint: ignore[unexported-public-name]  # existing import
             f"created virtual environment {spec} in {elapsed:.0f}ms",
             f"  creator {self.session.creator!s}",
         ]
-        if self.session.seeder.enabled:
-            lines.append(f"  seeder {self.session.seeder!s}")
-            path = self.session.creator.purelib.iterdir()
-            packages = sorted("==".join(i.stem.split("-")) for i in path if i.suffix == ".dist-info")
+        seeder = self.session.seeder
+        if seeder.enabled:
+            # Defer the seeder import until a completed session needs reporting.
+            from virtualenv.seed.embed.base_embed import BaseEmbed  # ruff:ignore[import-outside-top-level]
+
+            lines.append(f"  seeder {seeder!s}")
+            # A reused environment can contain other packages. Third-party seeders may not expose a package list.
+            selected = seeder.distribution_to_versions() if isinstance(seeder, BaseEmbed) else None
+            packages = sorted(
+                "==".join(path.stem.split("-"))
+                for path in self.session.creator.purelib.iterdir()
+                if path.suffix == ".dist-info" and (selected is None or path.stem.partition("-")[0] in selected)
+            )
             lines.append(f"    added seed packages: {', '.join(packages)}")
 
         if self.session.activators:

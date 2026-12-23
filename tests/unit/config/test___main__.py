@@ -5,7 +5,7 @@ import re
 import runpy
 import shutil
 import sys
-from importlib.metadata import distribution
+from importlib.metadata import distribution, distributions
 from pathlib import Path
 from subprocess import check_output
 from types import MappingProxyType
@@ -15,6 +15,7 @@ import pytest
 
 import virtualenv
 from virtualenv.__main__ import run_with_catch
+from virtualenv.seed.seeder import Seeder
 from virtualenv.util.error import ProcessCallFailedError
 
 if TYPE_CHECKING:
@@ -158,6 +159,30 @@ def _match_regexes(lines, regexes) -> None:
     for line, regex in zip(lines, regexes, strict=False):
         comp_regex = re.compile(rf"^{regex}$")
         assert comp_regex.match(line), line
+
+
+@pytest.mark.usefixtures("session_app_data")
+def test_session_report_reused_environment(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    session = virtualenv.cli_run([str(tmp_path), "--setuptools", "bundle", "--no-periodic-update"])
+    (session.creator.purelib / "example-1.0.dist-info").mkdir()
+    capsys.readouterr()
+
+    run_with_catch([str(tmp_path), "--no-setuptools", "--no-periodic-update"])
+    pip = next(distributions(name="pip", path=[str(session.creator.purelib)]))
+    assert f"    added seed packages: pip=={pip.version}" in capsys.readouterr().out.splitlines()
+
+
+@pytest.mark.usefixtures("session_app_data")
+def test_session_report_custom_seeder(
+    tmp_path: Path, mocker: MockerFixture, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seeder = mocker.create_autospec(Seeder, instance=True, enabled=True)
+    mocker.patch("virtualenv.run.plugin.seeders.SeederSelector.create", autospec=True, return_value=seeder)
+    (virtualenv.cli_run([str(tmp_path)]).creator.purelib / "custom-1.0.dist-info").mkdir()
+    capsys.readouterr()
+
+    run_with_catch([str(tmp_path)])
+    assert "custom==1.0" in capsys.readouterr().out
 
 
 @pytest.mark.usefixtures("session_app_data")
