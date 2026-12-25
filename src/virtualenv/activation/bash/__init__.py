@@ -58,7 +58,7 @@ class BashActivator(ViaTemplateActivator):  # fmt: skip
 
         :param string: the value to quote
 
-        :returns: a shell word that evaluates to the value's UTF-8 bytes
+        :returns: a shell word that evaluates to the value's filesystem bytes
 
         """
         if string.isascii():
@@ -71,7 +71,7 @@ class BashActivator(ViaTemplateActivator):  # fmt: skip
             if is_ascii:
                 parts.append(_quote_ascii(chunk))
             else:
-                octal = "".join(f"\\0{byte:03o}" for byte in chunk.encode())
+                octal = "".join(f"\\0{byte:03o}" for byte in chunk.encode("utf-8", "surrogateescape"))
                 # zsh needs its builtin when no external printf exists.
                 parts.append(f"\"$(unset -f printf 2>/dev/null || :; \\printf '%b' '{octal}')\"")
         return "".join(parts)
