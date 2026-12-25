@@ -162,7 +162,7 @@ def test_xonsh_substitutions_with_surrogateescape_path() -> None:
         "__TK_LIBRARY__": "",
     }
 
-    substitutions = activator.substitutions(replacements, None)  # type: ignore[arg-type]
+    substitutions = activator.substitutions(replacements, None)  # type: ignore[arg-type]  # no creator needed here
 
     expected = os.fsencode(replacements["__VIRTUAL_ENV__"]).hex()
     assert substitutions["__VIRTUAL_ENV__"] == f"__import__('builtins').bytes.fromhex('{expected}')"
