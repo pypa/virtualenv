@@ -88,7 +88,7 @@ class XonshActivator(ViaTemplateActivator):  # fmt: skip
         data = super().substitutions(replacements, creator)
         for name in ("__VIRTUAL_ENV__", "__TCL_LIBRARY__", "__TK_LIBRARY__"):
             if os.name != "nt" and not replacements[name].isascii():
-                data[name] = f"__import__('builtins').bytes.fromhex('{replacements[name].encode('utf-8').hex()}')"
+                data[name] = f"__import__('builtins').bytes.fromhex('{os.fsencode(replacements[name]).hex()}')"
         return data
 
 
