@@ -153,6 +153,21 @@ def test_xonsh_quote(value: str) -> None:
     assert literal_eval(XonshActivator.quote(value).encode("ascii").decode("gbk")) == value
 
 
+@pytest.mark.skipif(IS_WIN, reason="surrogateescape paths are POSIX filesystem bytes")
+def test_xonsh_substitutions_with_surrogateescape_path() -> None:
+    activator = XonshActivator.__new__(XonshActivator)
+    replacements = {
+        "__VIRTUAL_ENV__": "/venv\udcff",
+        "__TCL_LIBRARY__": "",
+        "__TK_LIBRARY__": "",
+    }
+
+    substitutions = activator.substitutions(replacements, None)  # type: ignore[arg-type]
+
+    expected = os.fsencode(replacements["__VIRTUAL_ENV__"]).hex()
+    assert substitutions["__VIRTUAL_ENV__"] == f"__import__('builtins').bytes.fromhex('{expected}')"
+
+
 @pytest.mark.parametrize(
     "value",
     [
