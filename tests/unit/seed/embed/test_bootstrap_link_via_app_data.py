@@ -849,6 +849,7 @@ _QUOTING_ONLY: Final[pytest.MarkDecorator] = pytest.mark.skipif(
         pytest.param("two words", id="space", marks=_QUOTING_ONLY),
         pytest.param("owner's env", id="apostrophe", marks=_QUOTING_ONLY),
         pytest.param("$(echo a) `echo b`", id="command-substitution", marks=_QUOTING_ONLY),
+        pytest.param("C#", id="hash", marks=_QUOTING_ONLY),
         pytest.param(
             "a" * 120,
             id="long",
@@ -2102,6 +2103,7 @@ def test_symlink_seed_replaces_leftover_directory(tmp_path: Path) -> None:
         pytest.param("env\fname", b"#!/bin/sh\n", id="form-feed"),
         pytest.param("rock'n'roll", b"#!/bin/sh\n", id="apostrophe"),
         pytest.param("back\\slash", b"#!/bin/sh\n", id="backslash"),
+        pytest.param("C#", b"#!/bin/sh\n", id="hash"),
     ],
 )
 def test_pip_launcher_record_matches_contents(tmp_path: Path, name: str, shebang_prefix: bytes) -> None:
