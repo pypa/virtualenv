@@ -686,9 +686,9 @@ def test_pip_invoke_leaves_stale_record_outside_environment(tmp_path: Path) -> N
 
     session.seeder.run(session.creator)
 
-    assert (outside.read_text(encoding="utf-8"), tool.read_bytes(), (session.creator.purelib / "pip").is_dir()) == (
+    assert (outside.read_text(encoding="utf-8"), tool.exists(), (session.creator.purelib / "pip").is_dir()) == (
         "outside untouched\n",
-        old_script,
+        False,
         True,
     )
 
@@ -704,6 +704,37 @@ def test_pip_reseed_removes_previous_version_metadata(linked_seed: Session) -> N
 
     assert sorted(purelib.glob("pip-*.dist-info")) == [metadata]
     assert not (purelib / "pip-0.virtualenv").exists()
+
+
+@pytest.mark.parametrize("seeder", ["app-data", "pip"])
+def test_reseed_removes_every_previous_version(tmp_path: Path, seeder: str) -> None:
+    session: Final[Session] = session_via_cli([
+        str(tmp_path / "env"),
+        "--seeder",
+        seeder,
+        "--pip",
+        "embed",
+        "--no-setuptools",
+        "--no-periodic-update",
+    ])
+    session.creator.run()
+    purelib: Final[Path] = session.creator.purelib
+    (purelib / "pip").mkdir()
+    for version in ("0", "1"):
+        metadata = purelib / f"pip-{version}.dist-info"
+        metadata.mkdir()
+        (metadata / "METADATA").write_text(f"Metadata-Version: 2.1\nName: pip\nVersion: {version}\n", encoding="utf-8")
+        (purelib / "pip" / f"dropped_after_{version}.py").touch()
+        (metadata / "RECORD").write_text(
+            f"pip/dropped_after_{version}.py,,\n{metadata.name}/METADATA,,\n{metadata.name}/RECORD,,\n",
+            encoding="utf-8",
+        )
+
+    session.seeder.run(session.creator)
+
+    installed: Final[str] = get_embed_wheel("pip", session.creator.interpreter.version_release_str).version
+    assert [path.name for path in purelib.glob("pip-*.dist-info")] == [f"pip-{installed}.dist-info"]
+    assert (list((purelib / "pip").glob("dropped_after_*")), (purelib / "pip" / "__main__.py").is_file()) == ([], True)
 
 
 def test_pip_reseed_rejects_wheel_without_record(tmp_path: Path) -> None:

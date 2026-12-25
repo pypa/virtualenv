@@ -45,7 +45,13 @@ from virtualenv.util.path import write_file
 from virtualenv.util.subprocess import LogCmd
 
 from .base_embed import BaseEmbed
-from .via_app_data.pip_install.base import EntryPointConfig, encodes_as_utf8, needs_shell_shebang, shell_shebang
+from .via_app_data.pip_install.base import (
+    EntryPointConfig,
+    PipInstall,
+    encodes_as_utf8,
+    needs_shell_shebang,
+    shell_shebang,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -161,6 +167,9 @@ class PipInvoke(BaseEmbed):
                     raise RuntimeError(msg)
                 record_names.append(record_name)
 
+        # pip runs with --ignore-installed, so it leaves the files and metadata of an older version in place
+        for distribution in self.distribution_to_versions():
+            PipInstall.uninstall_previous_versions(creator, distribution.replace("-", "_"))
         self._detach_metadata(creator)
         return record_names
 
