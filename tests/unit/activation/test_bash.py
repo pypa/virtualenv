@@ -59,26 +59,40 @@ def test_bash_activation_after_batch_keeps_path(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(IS_WIN or _BASH is None, reason="requires POSIX bash")
-def test_bash_activation_ignores_inherited_path_backup(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("name", "backup", "inherited"),
+    [
+        pytest.param("PATH", "_OLD_VIRTUAL_PATH", r"C:\Windows;C:\Tools", id="path"),
+        pytest.param("PYTHONHOME", "_OLD_VIRTUAL_PYTHONHOME", "/parent", id="pythonhome"),
+        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "/parent", id="pkg-config-path"),
+        # an empty backup makes deactivate unset the variable
+        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "", id="pkg-config-path-empty"),
+        pytest.param("TCL_LIBRARY", "_OLD_VIRTUAL_TCL_LIBRARY", "/parent", id="tcl-library"),
+        pytest.param("TK_LIBRARY", "_OLD_VIRTUAL_TK_LIBRARY", "/parent", id="tk-library"),
+    ],
+)
+def test_bash_activation_ignores_inherited_backup(tmp_path: Path, name: str, backup: str, inherited: str) -> None:
     session = cli_run(["--no-seed", "--activators", "bash", str(tmp_path / "env")])
+    original = f"/child{os.pathsep}{os.environ['PATH']}" if name == "PATH" else "/child"
     result = subprocess.run(
         [
             _BASH,
             "--norc",
             "--noprofile",
             "-c",
-            'original=$PATH; . "$1"; deactivate; [ "$PATH" = "$original" ]',
+            '. "$1"; deactivate; printf %s "${!2}"',
             "test",
             str(session.creator.bin_dir / "activate"),
+            name,
         ],
-        env={**os.environ, "_OLD_VIRTUAL_PATH": r"C:\Windows;C:\Tools"},
+        env={**os.environ, name: original, backup: inherited},
         capture_output=True,
         text=True,
         encoding="utf-8",
         timeout=60,
         check=False,
     )
-    assert (result.returncode, result.stderr) == (0, "")
+    assert (result.returncode, result.stdout, result.stderr) == (0, original, "")
 
 
 @pytest.mark.parametrize(

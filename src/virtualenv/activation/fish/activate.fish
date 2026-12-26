@@ -1,6 +1,16 @@
 # This file must be used using `source bin/activate.fish` *within a running fish ( http://fishshell.com ) session*.
 # Do not run it directly.
 
+# A new shell can inherit the backups that an activation in its parent shell exported. Without a deactivate function
+# they are not this shell's own values, so restoring them would drop what the shell set since.
+if not builtin functions -q deactivate
+    set -e _OLD_VIRTUAL_PATH
+    set -e _OLD_VIRTUAL_PYTHONHOME
+    set -e _OLD_VIRTUAL_TCL_LIBRARY
+    set -e _OLD_VIRTUAL_TK_LIBRARY
+    set -e _OLD_PKG_CONFIG_PATH
+end
+
 function deactivate -d 'Exit virtualenv mode and return to the normal environment.'
     # reset old environment variables
     if set -q _OLD_VIRTUAL_PATH
