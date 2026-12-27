@@ -1680,6 +1680,72 @@ def copy_seed_record(tmp_path: Path, ending: bytes) -> tuple[Path, list[list[str
     return wheel, original_rows
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows sharing semantics")
+def test_seed_image_publish_after_reader_closes(
+    tmp_path: Path, mocker: MockerFixture, no_seed_session: Session
+) -> None:
+    image = tmp_path / "image" / "copy" / "pip"
+    wheel = BUNDLE_FOLDER / BUNDLE_SUPPORT[no_seed_session.interpreter.version_release_str]["pip"]
+    installer = CopyPipInstall(wheel, no_seed_session.creator, image)
+    populate = installer._populate_image  # ruff:ignore[private-member-access]  # attach the reader after extraction
+
+    with contextlib.ExitStack() as reader:
+
+        def populate_with_reader(zip_ref: zipfile.ZipFile, folder: Path) -> None:
+            populate(zip_ref, folder)
+            reader.enter_context((folder / "pip" / "__init__.py").open("rb"))
+
+        mocker.patch.object(installer, "_populate_image", side_effect=populate_with_reader)
+        pause = mocker.patch(
+            "virtualenv.seed.embed.via_app_data.pip_install.base.sleep", side_effect=lambda _: reader.close()
+        )
+        installer.build_image()
+
+    pause.assert_called_once()
+    assert (image / "pip" / "__init__.py").is_file()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows sharing semantics")
+@pytest.mark.parametrize(("winerror", "failures_and_attempts"), [(5, (1, 2)), (32, (1, 2)), (5, (6, 6)), (65, (1, 1))])
+def test_seed_image_publish_retries_transient_windows_errors(
+    tmp_path: Path,
+    mocker: MockerFixture,
+    no_seed_session: Session,
+    winerror: int,
+    failures_and_attempts: tuple[int, int],
+) -> None:
+    failures, attempts = failures_and_attempts
+    image = tmp_path / "image" / "copy" / "pip"
+    staging = image.parent.with_name("copy-pip")
+    wheel = BUNDLE_FOLDER / BUNDLE_SUPPORT[no_seed_session.interpreter.version_release_str]["pip"]
+    installer = CopyPipInstall(wheel, no_seed_session.creator, image)
+    error = PermissionError(0, "replace failed", str(staging), winerror)
+    module = "virtualenv.seed.embed.via_app_data.pip_install.base"
+    mocked_os = mocker.patch(f"{module}.os", wraps=os)
+    mocked_os.name = os.name
+    pause = mocker.patch(f"{module}.sleep")
+    calls = 0
+
+    def try_replace(src: Path, dest: Path) -> None:
+        nonlocal calls
+        calls += 1
+        assert ((src / "pip").is_dir(), dest.exists()) == (True, False)
+        if calls <= failures:
+            raise error
+        os.replace(src, dest)
+
+    mocked_os.replace.side_effect = try_replace
+    if attempts > failures:
+        installer.build_image()
+        assert (image / "pip").is_dir()
+    else:
+        with pytest.raises(PermissionError) as raised:
+            installer.build_image()
+        assert raised.value is error
+        assert not image.exists()
+    assert (calls, pause.call_count, staging.exists()) == (attempts, attempts - 1, False)
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows path limits")
 @pytest.mark.parametrize(
     "error", [pytest.param(FileNotFoundError, id="lookup-failed"), pytest.param(KeyboardInterrupt, id="interrupted")]
