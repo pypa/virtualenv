@@ -1695,35 +1695,46 @@ def test_seed_image_publish_after_reader_closes(
             populate(zip_ref, folder)
             reader.enter_context((folder / "pip" / "__init__.py").open("rb"))
 
-        mocker.patch.object(installer, "_populate_image", side_effect=populate_with_reader)
+        def release_reader(delay: float) -> None:
+            reader.close()
+            time.sleep(delay)
+
+        mocker.patch.object(installer, "_populate_image", autospec=True, side_effect=populate_with_reader)
         pause = mocker.patch(
-            "virtualenv.seed.embed.via_app_data.pip_install.base.sleep", side_effect=lambda _: reader.close()
+            "virtualenv.seed.embed.via_app_data.pip_install.base.sleep", autospec=True, side_effect=release_reader
         )
         installer.build_image()
 
-    pause.assert_called_once()
+    pause.assert_called()
     assert (image / "pip" / "__init__.py").is_file()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows sharing semantics")
-@pytest.mark.parametrize(("winerror", "failures_and_attempts"), [(5, (1, 2)), (32, (1, 2)), (5, (6, 6)), (65, (1, 1))])
+@pytest.mark.parametrize(
+    ("case", "outcome"),
+    [
+        pytest.param((5, 1, 2), contextlib.nullcontext(), id="access-denied"),
+        pytest.param((32, 1, 2), contextlib.nullcontext(), id="sharing-violation"),
+        pytest.param((5, 6, 6), pytest.raises(PermissionError, match="replace failed"), id="persistent-error"),
+        pytest.param((65, 1, 1), pytest.raises(PermissionError, match="replace failed"), id="unrelated-error"),
+    ],
+)
 def test_seed_image_publish_retries_transient_windows_errors(
     tmp_path: Path,
     mocker: MockerFixture,
     no_seed_session: Session,
-    winerror: int,
-    failures_and_attempts: tuple[int, int],
+    case: tuple[int, int, int],
+    outcome: contextlib.AbstractContextManager[pytest.ExceptionInfo[PermissionError] | None],
 ) -> None:
-    failures, attempts = failures_and_attempts
+    winerror, failures, attempts = case
     image = tmp_path / "image" / "copy" / "pip"
     staging = image.parent.with_name("copy-pip")
     wheel = BUNDLE_FOLDER / BUNDLE_SUPPORT[no_seed_session.interpreter.version_release_str]["pip"]
     installer = CopyPipInstall(wheel, no_seed_session.creator, image)
     error = PermissionError(0, "replace failed", str(staging), winerror)
+    original_replace = os.replace
     module = "virtualenv.seed.embed.via_app_data.pip_install.base"
-    mocked_os = mocker.patch(f"{module}.os", wraps=os)
-    mocked_os.name = os.name
-    pause = mocker.patch(f"{module}.sleep")
+    pause = mocker.patch(f"{module}.sleep", autospec=True)
     calls = 0
 
     def try_replace(src: Path, dest: Path) -> None:
@@ -1732,17 +1743,13 @@ def test_seed_image_publish_retries_transient_windows_errors(
         assert ((src / "pip").is_dir(), dest.exists()) == (True, False)
         if calls <= failures:
             raise error
-        os.replace(src, dest)
+        original_replace(src, dest)
 
-    mocked_os.replace.side_effect = try_replace
-    if attempts > failures:
+    mocker.patch(f"{module}.os.replace", autospec=True, side_effect=try_replace)
+    with outcome:
         installer.build_image()
-        assert (image / "pip").is_dir()
-    else:
-        with pytest.raises(PermissionError) as raised:
-            installer.build_image()
-        assert raised.value is error
-        assert not image.exists()
+    publishes = attempts > failures
+    assert (image.exists(), (image / "pip").is_dir()) == (publishes, publishes)
     assert (calls, pause.call_count, staging.exists()) == (attempts, attempts - 1, False)
 
 

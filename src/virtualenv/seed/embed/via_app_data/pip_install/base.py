@@ -49,21 +49,6 @@ _MAX_PATH: Final[int] = 260
 _MAX_DIR_PATH: Final[int] = _MAX_PATH - 12
 
 
-def _replace_image(staging: Path, image: Path) -> None:
-    if os.name == "nt":
-        # A reader without delete sharing can temporarily block the directory rename.
-        for delay in (0.05, 0.1, 0.2, 0.4, 0.8):
-            try:
-                os.replace(staging, image)
-            except PermissionError as exc:
-                if getattr(exc, "winerror", None) not in {5, 32}:  # access denied or sharing violation
-                    raise
-            else:
-                return
-            sleep(delay)
-    os.replace(staging, image)
-
-
 _MATCH_PATTERN: Final[re.Pattern[str]] = re.compile(
     r"""
                         (?P<name>[^\W\d]\w*?)  # the script name, which starts with a letter
@@ -491,6 +476,21 @@ def shell_shebang(executable: str, post_interp: bytes = b"") -> bytes:
         escaped: Final[bytes] = b"".join(f"\\{byte:03o}".encode("ascii") for byte in os.fsencode(executable))
         quoted = b"\"$(printf '" + escaped + b"')\""
     return b"#!/bin/sh\n'''exec' " + quoted + post_interp + b' "$0" "$@"\n' + b"' '''\n"
+
+
+def _replace_image(staging: Path, image: Path) -> None:
+    if os.name == "nt":
+        # A reader without delete sharing can temporarily block the directory rename.
+        for delay in (0.05, 0.1, 0.2, 0.4, 0.8):
+            try:
+                os.replace(staging, image)
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in {5, 32}:  # access denied or sharing violation
+                    raise
+            else:
+                return
+            sleep(delay)
+    os.replace(staging, image)
 
 
 __all__ = [
