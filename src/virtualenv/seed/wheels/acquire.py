@@ -249,6 +249,8 @@ def pip_wheel_env_run(
     env.update({
         "PIP_USE_WHEEL": "1",
         "PIP_USER": "0",
+        # The host Python runs this pip only to fetch wheels, often outside a virtual environment.
+        "PIP_REQUIRE_VIRTUALENV": "0",
         "PIP_NO_INPUT": "1",
         "PYTHONIOENCODING": "utf-8",
         "PYTHONSAFEPATH": "1",

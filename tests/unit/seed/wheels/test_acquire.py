@@ -168,6 +168,44 @@ def test_download_wheel_skips_local_pip_module(
     assert result.path == tmp_path / "house" / embedded.name
 
 
+@pytest.mark.parametrize(
+    ("variables", "config"),
+    [
+        pytest.param({"PIP_REQUIRE_VIRTUALENV": "1"}, "", id="environment"),
+        pytest.param({}, "[global]\nrequire-virtualenv = true\n", id="config"),
+    ],
+)
+def test_download_wheel_ignores_require_virtualenv(  # ruff:ignore[too-many-arguments]  # fixtures and pip settings
+    mocker: MockerFixture,
+    for_py_version: str,
+    session_app_data: AppDataDiskFolder,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    variables: dict[str, str],
+    config: str,
+) -> None:
+    mocker.patch("virtualenv.seed.wheels.acquire.verify_wheel_digest", autospec=True)
+    # The tests run inside a virtual environment, where pip accepts the setting.
+    monkeypatch.setattr(sys, "executable", sys._base_executable)  # ruff:ignore[private-member-access]
+    monkeypatch.delenv("PIP_REQUIRE_VIRTUALENV", raising=False)
+    config_file: Final[Path] = tmp_path / "pip.conf"
+    config_file.write_text(config, encoding="utf-8")
+    embedded: Final[Wheel | None] = get_embed_wheel("pip", for_py_version)
+    env: Final[dict[str, str]] = {
+        **os.environ,
+        "PIP_CONFIG_FILE": str(config_file),
+        "PIP_NO_INDEX": "1",
+        "PIP_FIND_LINKS": BUNDLE_FOLDER.as_uri(),
+        **variables,
+    }
+
+    result: Final[Wheel] = download_wheel(
+        "pip", f"=={embedded.version}", for_py_version, [], session_app_data, tmp_path / "house", env
+    )
+
+    assert result.path == tmp_path / "house" / embedded.name
+
+
 @pytest.mark.skipif(sys.implementation.name != "cpython", reason="CPython startup import")
 @pytest.mark.skipif(sys.version_info < (3, 11), reason="PYTHONSAFEPATH is new in Python 3.11")
 def test_pip_helper_omits_current_directory_at_startup(session_app_data: AppDataDiskFolder, tmp_path: Path) -> None:
