@@ -29,6 +29,7 @@ from contextlib import suppress
 from itertools import chain
 from pathlib import Path
 from tempfile import mkdtemp
+from time import sleep
 from typing import TYPE_CHECKING, Final
 
 from distlib.scripts import ScriptMaker, enquote_executable
@@ -279,7 +280,7 @@ class PipInstall(ABC):
                 built: Final[Path] = folder.parent / self._image_dir.parent.name / self._image_dir.name
                 with suppress(FileNotFoundError):
                     built.rmdir()  # an empty image directory counts as missing, but blocks the rename on Windows
-                os.replace(folder, built)
+                _replace_image(folder, built)
             except BaseException:
                 safe_delete_read_only(folder)
                 raise
@@ -475,6 +476,21 @@ def shell_shebang(executable: str, post_interp: bytes = b"") -> bytes:
         escaped: Final[bytes] = b"".join(f"\\{byte:03o}".encode("ascii") for byte in os.fsencode(executable))
         quoted = b"\"$(printf '" + escaped + b"')\""
     return b"#!/bin/sh\n'''exec' " + quoted + post_interp + b' "$0" "$@"\n' + b"' '''\n"
+
+
+def _replace_image(staging: Path, image: Path) -> None:
+    if os.name == "nt":
+        # A reader without delete sharing can temporarily block the directory rename.
+        for delay in (0.05, 0.1, 0.2, 0.4, 0.8):
+            try:
+                os.replace(staging, image)
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in {5, 32}:  # access denied or sharing violation
+                    raise
+            else:
+                return
+            sleep(delay)
+    os.replace(staging, image)
 
 
 __all__ = [
