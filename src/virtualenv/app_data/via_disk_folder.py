@@ -50,12 +50,11 @@ from contextlib import contextmanager, suppress
 from hashlib import sha256
 from pathlib import Path
 from stat import S_IMODE, S_ISGID
-from time import sleep
-from typing import TYPE_CHECKING, Any, Final, TypeVar
+from typing import TYPE_CHECKING, Any, Final
 from uuid import uuid4
 
 from virtualenv.util.lock import ReentrantFileLock
-from virtualenv.util.path import safe_delete_read_only
+from virtualenv.util.path import retry_while_busy, safe_delete_read_only
 from virtualenv.util.path.windows import windows_extended_path
 from virtualenv.util.zipapp import extract
 from virtualenv.version import __version__
@@ -67,7 +66,6 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
 LOGGER: Final[logging.Logger] = logging.getLogger(__name__)  # simplint: ignore[module-variable-prefix]  # existing name
-_T = TypeVar("_T")
 
 
 class AppDataDiskFolder(AppData):
@@ -267,7 +265,7 @@ class JSONStoreDisk(ContentStore, ABC):
         data, bad_format = None, False
         try:
             # a file the user may not read fails the same way, so give up soon
-            data = json.loads(_retry_while_busy(lambda: self.file.read_text(encoding="utf-8"), retries=10))
+            data = json.loads(retry_while_busy(lambda: self.file.read_text(encoding="utf-8"), retries=10))
         except ValueError:
             bad_format = True
         # an unreadable file is treated as missing, so the read does not fail
@@ -322,19 +320,10 @@ class JSONStoreDisk(ContentStore, ABC):
                     with suppress(OSError):
                         os.chmod(temp, S_IMODE(info.st_mode))
             # a folder the user may not write to already failed above, so wait longer for readers
-            _retry_while_busy(lambda: os.replace(temp, file), retries=100)
+            retry_while_busy(lambda: os.replace(temp, file), retries=100)
         finally:
             temp.unlink(missing_ok=True)
         LOGGER.debug("wrote %s %s at %s", *self.msg_args)
-
-
-def _retry_while_busy(func: Callable[[], _T], *, retries: int) -> _T:
-    # Windows refuses to open a file another process is replacing, and to replace a file another process has open
-    for _ in range(retries if os.name == "nt" else 0):
-        with suppress(PermissionError):
-            return func()
-        sleep(0.01)
-    return func()
 
 
 class PyInfoStoreDisk(JSONStoreDisk):

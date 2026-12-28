@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Final
 
 from distlib.scripts import ScriptMaker, enquote_executable
 
-from virtualenv.util.path import make_tree_read_only, remove_file, safe_delete, safe_delete_read_only
+from virtualenv.util.path import make_tree_read_only, remove_file, retry_while_busy, safe_delete, safe_delete_read_only
 
 from ._safe_extract_zip import extract_zip
 
@@ -279,7 +279,7 @@ class PipInstall(ABC):
                 built: Final[Path] = folder.parent / self._image_dir.parent.name / self._image_dir.name
                 with suppress(FileNotFoundError):
                     built.rmdir()  # an empty image directory counts as missing, but blocks the rename on Windows
-                os.replace(folder, built)
+                retry_while_busy(lambda: os.replace(folder, built), retries=100)
             except BaseException:
                 safe_delete_read_only(folder)
                 raise

@@ -28,7 +28,7 @@ from python_discovery import PythonInfo
 from python_discovery import _cached_py_info as cached_py_info  # ruff:ignore[import-private-name]  # simplint: ignore[private-import-path]  # disk cache  # fmt: skip
 
 from virtualenv.app_data import ReadOnlyAppData
-from virtualenv.info import IS_GRAALPY, IS_PYPY, fs_supports_symlink
+from virtualenv.info import IS_GRAALPY, IS_PYPY, IS_WIN, fs_supports_symlink
 from virtualenv.run import cli_run
 from virtualenv.seed.embed.via_app_data.pip_install.base import PipInstall, shell_shebang
 from virtualenv.seed.embed.via_app_data.pip_install.copy import CopyPipInstall
@@ -1489,6 +1489,30 @@ def test_seed_image_build_direct_call(tmp_path: Path) -> None:
         (next(image.glob("*.dist-info")) / "INSTALLER").is_file(),
         session.creator.script("pip").exists(),
     ) == (["CopyPipInstall"], True, True)
+
+
+@pytest.mark.skipif(not IS_WIN, reason="only Windows refuses to rename a folder another process reads from")
+def test_seed_image_build_waits_for_reader(tmp_path: Path, mocker: MockerFixture) -> None:
+    session: Final[Session] = cli_run([str(tmp_path / "env"), "--no-seed"], setup_logging=False)
+    wheel: Final[Path] = BUNDLE_FOLDER / BUNDLE_SUPPORT[session.interpreter.version_release_str]["pip"]
+    image: Final[Path] = tmp_path / "image" / "CopyPipInstall" / wheel.stem
+    installer: Final[CopyPipInstall] = CopyPipInstall(wheel, session.creator, image)
+    real_replace: Final[Callable[..., None]] = os.replace
+
+    def replace_once_busy(src: Path, dst: Path) -> None:
+        if replace.call_count == 1:  # the first attempt finds a reader inside the staging folder
+            raise PermissionError(13, "in use")
+        real_replace(src, dst)
+
+    replace: Final[MockType] = mocker.patch(
+        "virtualenv.seed.embed.via_app_data.pip_install.base.os.replace", side_effect=replace_once_busy
+    )
+    sleep: Final[MockType] = mocker.patch("virtualenv.util.path._sync.sleep", autospec=True)
+
+    installer.build_image()
+
+    assert (replace.call_count, sleep.call_count, next(image.glob("*.dist-info")).is_dir()) == (2, 1, True)
+    assert not (tmp_path / "image" / f"CopyPipInstall-{wheel.stem}").exists()
 
 
 @pytest.mark.parametrize(
