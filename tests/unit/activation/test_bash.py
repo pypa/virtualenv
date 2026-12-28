@@ -60,20 +60,23 @@ def test_bash_activation_after_batch_keeps_path(tmp_path: Path) -> None:
 
 @pytest.mark.skipif(IS_WIN or _BASH is None, reason="requires POSIX bash")
 @pytest.mark.parametrize(
-    ("name", "backup", "inherited"),
+    ("name", "backup", "original", "inherited"),
     [
-        pytest.param("PATH", "_OLD_VIRTUAL_PATH", r"C:\Windows;C:\Tools", id="path"),
-        pytest.param("PYTHONHOME", "_OLD_VIRTUAL_PYTHONHOME", "/parent", id="pythonhome"),
-        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "/parent", id="pkg-config-path"),
+        pytest.param(
+            "PATH", "_OLD_VIRTUAL_PATH", f"/child{os.pathsep}{os.environ['PATH']}", r"C:\Windows;C:\Tools", id="path"
+        ),
+        pytest.param("PYTHONHOME", "_OLD_VIRTUAL_PYTHONHOME", "/child", "/parent", id="pythonhome"),
+        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "/child", "/parent", id="pkg-config-path"),
         # an empty backup makes deactivate unset the variable
-        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "", id="pkg-config-path-empty"),
-        pytest.param("TCL_LIBRARY", "_OLD_VIRTUAL_TCL_LIBRARY", "/parent", id="tcl-library"),
-        pytest.param("TK_LIBRARY", "_OLD_VIRTUAL_TK_LIBRARY", "/parent", id="tk-library"),
+        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "/child", "", id="pkg-config-path-empty"),
+        pytest.param("TCL_LIBRARY", "_OLD_VIRTUAL_TCL_LIBRARY", "/child", "/parent", id="tcl-library"),
+        pytest.param("TK_LIBRARY", "_OLD_VIRTUAL_TK_LIBRARY", "/child", "/parent", id="tk-library"),
     ],
 )
-def test_bash_activation_ignores_inherited_backup(tmp_path: Path, name: str, backup: str, inherited: str) -> None:
+def test_bash_activation_ignores_inherited_backup(
+    tmp_path: Path, name: str, backup: str, original: str, inherited: str
+) -> None:
     session = cli_run(["--no-seed", "--activators", "bash", str(tmp_path / "env")])
-    original = f"/child{os.pathsep}{os.environ['PATH']}" if name == "PATH" else "/child"
     result = subprocess.run(
         [
             _BASH,

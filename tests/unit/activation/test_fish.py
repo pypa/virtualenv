@@ -48,20 +48,21 @@ def test_fish_restores_pythonhome(tmp_path: Path, original: str) -> None:
 
 @pytest.mark.skipif(IS_WIN or _FISH is None, reason="fish is required")
 @pytest.mark.parametrize(
-    ("name", "backup", "inherited"),
+    ("name", "backup", "original", "inherited"),
     [
-        pytest.param("PATH", "_OLD_VIRTUAL_PATH", "/parent", id="path"),
-        pytest.param("PYTHONHOME", "_OLD_VIRTUAL_PYTHONHOME", "/parent", id="pythonhome"),
-        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "/parent", id="pkg-config-path"),
+        pytest.param("PATH", "_OLD_VIRTUAL_PATH", f"/child{os.pathsep}{os.environ['PATH']}", "/parent", id="path"),
+        pytest.param("PYTHONHOME", "_OLD_VIRTUAL_PYTHONHOME", "/child", "/parent", id="pythonhome"),
+        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "/child", "/parent", id="pkg-config-path"),
         # an empty backup makes deactivate erase the variable
-        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "", id="pkg-config-path-empty"),
-        pytest.param("TCL_LIBRARY", "_OLD_VIRTUAL_TCL_LIBRARY", "/parent", id="tcl-library"),
-        pytest.param("TK_LIBRARY", "_OLD_VIRTUAL_TK_LIBRARY", "/parent", id="tk-library"),
+        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "/child", "", id="pkg-config-path-empty"),
+        pytest.param("TCL_LIBRARY", "_OLD_VIRTUAL_TCL_LIBRARY", "/child", "/parent", id="tcl-library"),
+        pytest.param("TK_LIBRARY", "_OLD_VIRTUAL_TK_LIBRARY", "/child", "/parent", id="tk-library"),
     ],
 )
-def test_fish_activation_ignores_inherited_backup(tmp_path: Path, name: str, backup: str, inherited: str) -> None:
+def test_fish_activation_ignores_inherited_backup(
+    tmp_path: Path, name: str, backup: str, original: str, inherited: str
+) -> None:
     session = cli_run(["--no-seed", "--activators", "fish", str(tmp_path / "env")])
-    original = f"/child{os.pathsep}{os.environ['PATH']}" if name == "PATH" else "/child"
     result = subprocess.run(
         [
             _FISH,
