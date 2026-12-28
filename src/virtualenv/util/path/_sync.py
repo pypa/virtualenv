@@ -206,6 +206,7 @@ def retry_while_busy(func: Callable[[], _T], *, retries: int) -> _T:
     :param retries: how many times to wait 10 ms and retry on Windows, ignored elsewhere
 
     :returns: whatever ``func`` returns
+
     """
     # Windows refuses to open a file another process is replacing, and to replace a file another process has open
     for _ in range(retries if os.name == "nt" else 0):
@@ -266,6 +267,7 @@ __all__ = [
     "ensure_dir",
     "ensure_within",
     "remove_file",
+    "retry_while_busy",
     "safe_delete",
     "safe_delete_read_only",
     "symlink",
