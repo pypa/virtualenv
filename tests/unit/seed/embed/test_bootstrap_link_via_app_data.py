@@ -21,7 +21,7 @@ from shutil import copy2
 from stat import S_IREAD, S_IWGRP, S_IWOTH, S_IWUSR
 from subprocess import PIPE, STDOUT, Popen, TimeoutExpired, check_call, run
 from threading import Barrier, BrokenBarrierError, Event, Thread, current_thread, main_thread
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Protocol
 
 import pytest
 from python_discovery import PythonInfo
@@ -43,6 +43,9 @@ if TYPE_CHECKING:
     from subprocess import CompletedProcess
 
     from pytest_mock import MockerFixture, MockType, SpyType
+
+    class _OsReplace(Protocol):
+        def __call__(self, src: Path, dst: Path, /) -> None: ...
 
     from virtualenv.run.session import Session
     from virtualenv.util.lock import PathLockBase
@@ -1497,7 +1500,7 @@ def test_seed_image_build_waits_for_reader(tmp_path: Path, mocker: MockerFixture
     wheel: Final[Path] = BUNDLE_FOLDER / BUNDLE_SUPPORT[session.interpreter.version_release_str]["pip"]
     image: Final[Path] = tmp_path / "image" / "CopyPipInstall" / wheel.stem
     installer: Final[CopyPipInstall] = CopyPipInstall(wheel, session.creator, image)
-    real_replace: Final[Callable[..., None]] = os.replace
+    real_replace: Final[_OsReplace] = os.replace
 
     def replace_once_busy(src: Path, dst: Path) -> None:
         if replace.call_count == 1:  # the first attempt finds a reader inside the staging folder
@@ -1505,7 +1508,9 @@ def test_seed_image_build_waits_for_reader(tmp_path: Path, mocker: MockerFixture
         real_replace(src, dst)
 
     replace: Final[MockType] = mocker.patch(
-        "virtualenv.seed.embed.via_app_data.pip_install.base.os.replace", side_effect=replace_once_busy
+        "virtualenv.seed.embed.via_app_data.pip_install.base.os.replace",
+        autospec=True,
+        side_effect=replace_once_busy,
     )
     sleep: Final[MockType] = mocker.patch("virtualenv.util.path._sync.sleep", autospec=True)
 
