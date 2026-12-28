@@ -32,7 +32,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from shutil import copyfile
 from stat import S_IMODE, S_ISDIR, S_ISREG
-from subprocess import Popen, TimeoutExpired
+from subprocess import CalledProcessError, Popen, TimeoutExpired
 from tempfile import TemporaryDirectory
 from threading import current_thread, main_thread
 from typing import TYPE_CHECKING, Final
@@ -121,18 +121,24 @@ class PipInvoke(BaseEmbed):
         with TemporaryDirectory(prefix="virtualenv-seed-") as folder:
             cmd.extend(["--find-links", folder])
             for dist, version in self.distribution_to_versions().items():
-                wheel: Final[Wheel | None] = get_wheel(
-                    distribution=dist,
-                    version=version,
-                    for_py_version=for_py_version,
-                    search_dirs=self.extra_search_dir,
-                    download=self.download,
-                    app_data=self.app_data,
-                    do_periodic_update=self.periodic_update,
-                    env=self.env,
-                )
+                msg = f"could not get wheel for distribution {dist}"
+                try:
+                    wheel: Final[Wheel | None] = get_wheel(
+                        distribution=dist,
+                        version=version,
+                        for_py_version=for_py_version,
+                        search_dirs=self.extra_search_dir,
+                        # a pinned version missing locally downloads without --download too, as with the app-data seeder
+                        download=self.download or version not in Version.non_version,
+                        app_data=self.app_data,
+                        do_periodic_update=self.periodic_update,
+                        env=self.env,
+                    )
+                except CalledProcessError as exception:
+                    msg += f" version {version}, pip download exit code {exception.returncode}\n"
+                    msg += f"{exception.output}{exception.stderr}"
+                    raise RuntimeError(msg) from exception
                 if wheel is None:
-                    msg: Final[str] = f"could not get wheel for distribution {dist}"
                     raise RuntimeError(msg)
                 self._wheels.append(wheel.path)
                 copyfile(wheel.path, Path(folder) / wheel.name)
