@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import io
 import logging
 import sys
@@ -74,3 +75,25 @@ def test_safe_console_stream_keeps_a_console() -> None:
 def test_safe_console_stream_passes_through_without_buffer() -> None:
     stream = io.StringIO()
     assert safe_console_stream(stream) is stream
+
+
+def test_safe_console_stream_passes_through_closed_stream() -> None:
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    stream.close()
+    assert safe_console_stream(stream) is stream
+
+
+@pytest.mark.usefixtures("_clean_logger")
+def test_setup_report_repeated_calls_do_not_close_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
+    buffer = io.BytesIO()
+    redirected = io.TextIOWrapper(buffer, encoding="cp1252", errors="surrogateescape")
+    monkeypatch.setattr(sys, "stdout", redirected)
+
+    setup_report(verbosity=2)
+    setup_report(verbosity=2)
+    gc.collect()
+
+    assert not redirected.closed
+    assert not buffer.closed
+    LOGGER.warning("still alive 🎉")
+    assert b"still alive" in buffer.getvalue()
