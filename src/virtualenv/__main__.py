@@ -7,6 +7,8 @@ import sys
 from time import perf_counter
 from typing import TYPE_CHECKING, Final
 
+from virtualenv.report import safe_console_stream
+
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
@@ -50,11 +52,12 @@ def run(
     try:
         LOGGER.warning(LogSession(cli_run(args, options, env=env), start))
     except ProcessCallFailedError as exception:
+        out = safe_console_stream(sys.stdout)
         # the failed command is reported to the user as it was run
-        print(f"subprocess call failed for {exception.cmd} with code {exception.code}")  # ruff:ignore[print]
+        print(f"subprocess call failed for {exception.cmd} with code {exception.code}", file=out)
         # the child's stdout is forwarded unchanged, not logged
-        print(exception.out, file=sys.stdout, end="")  # ruff:ignore[print]
-        # the child's stderr is forwarded unchanged, not logged
+        print(exception.out, file=out, end="")
+        # the child's stderr re-encodes with backslashreplace on its own
         print(exception.err, file=sys.stderr, end="")  # ruff:ignore[print]
         # exit with the failed command's status, without chaining its exception
         raise SystemExit(exception.code)  # ruff:ignore[raise-without-from-inside-except]
@@ -101,7 +104,7 @@ def run_with_catch(args: Sequence[str] | None = None, env: Mapping[str, str] | N
     try:
         run(args, options, env)
     # any failure is handed to _exit_for_exception, which reports it
-    except (KeyboardInterrupt, SystemExit, Exception) as exception:  # ruff:ignore[blind-except]
+    except (KeyboardInterrupt, SystemExit, Exception) as exception:  # ruff:ignore[catch-exception-or-base-exception]
         try:
             _exit_for_exception(options, exception)
         finally:

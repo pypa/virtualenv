@@ -2,9 +2,10 @@ from __future__ import annotations
 
 __lazy_modules__ = ["typing"]
 
+import io
 import logging
 import sys
-from typing import Final
+from typing import Final, TextIO
 
 #: Maps each ``-v`` count to the logging level it selects.
 LEVELS: Final[dict[int, int]] = {
@@ -23,7 +24,24 @@ LOGGER: Final[logging.Logger] = logging.getLogger()  # simplint: ignore[module-v
 
 
 # show_pid keeps its default for the existing setup_report callers
-def setup_report(verbosity: int, show_pid: bool = False) -> int:  # ruff:ignore[boolean-default-value-positional-argument]
+def safe_console_stream(stream: TextIO) -> TextIO:
+    """Wrap a console stream so writes outside its active code page survive.
+
+    A redirected ``sys.stdout`` re-encodes with the ANSI code page and raises on
+    characters outside it (an emoji path logged on cp1252, for example), which
+    turns every log line into a logging error and loses the message. Reading the
+    underlying buffer and re-wrapping it with ``backslashreplace`` keeps the
+    content; ``stream`` itself is left untouched for embedders such as tox or
+    poetry. A console stream, or one without an underlying buffer, is returned
+    unchanged.
+    """
+    buffer = getattr(stream, "buffer", None)
+    if stream.isatty() or buffer is None:
+        return stream
+    return io.TextIOWrapper(buffer, encoding=stream.encoding, errors="backslashreplace", line_buffering=True)
+
+
+def setup_report(verbosity: int, show_pid: bool = False) -> int:  # ruff:ignore[boolean-positional-parameter-default]
     """Configure the root logger to print messages on stdout at the level the verbosity selects.
 
     :param verbosity: the number of ``-v`` flags, capped at the highest level
@@ -42,7 +60,7 @@ def setup_report(verbosity: int, show_pid: bool = False) -> int:  # ruff:ignore[
     if show_pid:
         msg_format = f"[%(process)d] {msg_format}"
     formatter = logging.Formatter(msg_format)
-    stream_handler = logging.StreamHandler(stream=sys.stdout)
+    stream_handler = logging.StreamHandler(stream=safe_console_stream(sys.stdout))
     stream_handler.setLevel(level)
     LOGGER.setLevel(logging.NOTSET)
     stream_handler.setFormatter(formatter)
