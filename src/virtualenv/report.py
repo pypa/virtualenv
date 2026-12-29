@@ -52,13 +52,6 @@ def setup_report(verbosity: int, show_pid: bool = False) -> int:  # ruff:ignore[
     return verbosity
 
 
-class _DetachingTextIOWrapper(io.TextIOWrapper):
-    def close(self) -> None:
-        if not self.closed:
-            self.flush()
-            self.detach()
-
-
 # show_pid keeps its default for the existing setup_report callers
 def safe_console_stream(stream: TextIO) -> TextIO:
     """Wrap a console stream so writes outside its active code page survive.
@@ -79,6 +72,13 @@ def safe_console_stream(stream: TextIO) -> TextIO:
     buffer = getattr(stream, "buffer", None)
     if stream.isatty() or buffer is None:
         return stream
+
+    class _DetachingTextIOWrapper(io.TextIOWrapper):
+        def close(self) -> None:
+            if not self.closed:
+                self.flush()
+                self.detach()
+
     return _DetachingTextIOWrapper(buffer, encoding=stream.encoding, errors="backslashreplace", line_buffering=True)
 
 
