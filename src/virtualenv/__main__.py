@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+__lazy_modules__ = ["virtualenv.report"]
+
 import errno
 import logging
 import os
@@ -104,7 +106,7 @@ def run_with_catch(args: Sequence[str] | None = None, env: Mapping[str, str] | N
     try:
         run(args, options, env)
     # any failure is handed to _exit_for_exception, which reports it
-    except (KeyboardInterrupt, SystemExit, Exception) as exception:
+    except (KeyboardInterrupt, SystemExit, Exception) as exception:  # ruff:ignore[blind-except]
         try:
             _exit_for_exception(options, exception)
         finally:

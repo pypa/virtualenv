@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-__lazy_modules__ = ["typing"]
+__lazy_modules__ = ["io", "typing"]
 
 import io
 import logging
@@ -23,7 +23,7 @@ MAX_LEVEL: Final[int] = max(LEVELS.keys())
 LOGGER: Final[logging.Logger] = logging.getLogger()  # simplint: ignore[module-variable-prefix]  # existing name
 
 
-def setup_report(verbosity: int, show_pid: bool = False) -> int:
+def setup_report(verbosity: int, show_pid: bool = False) -> int:  # ruff:ignore[boolean-default-value-positional-argument]  # show_pid keeps its default for the existing callers
     """Configure the root logger to print messages on stdout at the level the verbosity selects.
 
     :param verbosity: the number of ``-v`` flags, capped at the highest level
@@ -62,6 +62,8 @@ def safe_console_stream(stream: TextIO) -> TextIO:
     untouched for embedders such as tox or poetry. A console stream, or one without an underlying buffer, is returned
     unchanged.
 
+    :param stream: the stream the log handler would write to
+    :returns: a stream that escapes unencodable characters instead of raising
     """
     buffer = getattr(stream, "buffer", None)
     if stream.isatty() or buffer is None:
@@ -72,5 +74,6 @@ def safe_console_stream(stream: TextIO) -> TextIO:
 __all__ = [
     "LEVELS",
     "MAX_LEVEL",
+    "safe_console_stream",
     "setup_report",
 ]
