@@ -427,12 +427,6 @@ mode = "universal"
 base-group = "project-runtime"
 default-groups = []
 uploaded-prior-to = "P7D"
-# expires 2026-12-29
-packages.release-creator.uploaded-prior-to = 2026-12-14T03:33:00Z
-# expires 2026-12-29
-packages.python-sbom.uploaded-prior-to = 2026-12-14T23:04:06Z
-# expires 2026-12-29
-packages.python-sbom-backend.uploaded-prior-to = 2026-12-14T23:46:04Z
 decision-order = "stable"
 matrix.python = ">=3.15,<3.16"
 matrix.platforms = [ "linux_x86_64", "windows_amd64" ]
