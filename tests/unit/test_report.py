@@ -50,8 +50,9 @@ def test_setup_report_wraps_a_redirected_stdout(monkeypatch: pytest.MonkeyPatch)
 
 def test_safe_console_stream_wraps_a_redirect_with_backslashreplace() -> None:
     buffer = io.BytesIO()
+    redirected = io.TextIOWrapper(buffer, encoding="cp1252", errors="surrogateescape")
 
-    wrapped = safe_console_stream(io.TextIOWrapper(buffer, encoding="cp1252", errors="surrogateescape"))
+    wrapped = safe_console_stream(redirected)
 
     assert wrapped.encoding == "cp1252"
     assert wrapped.errors == "backslashreplace"

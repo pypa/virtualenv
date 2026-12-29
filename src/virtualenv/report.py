@@ -23,7 +23,25 @@ MAX_LEVEL: Final[int] = max(LEVELS.keys())
 LOGGER: Final[logging.Logger] = logging.getLogger()  # simplint: ignore[module-variable-prefix]  # existing name
 
 
-def setup_report(verbosity: int, show_pid: bool = False) -> int:
+# show_pid keeps its default for the existing setup_report callers
+def safe_console_stream(stream: TextIO) -> TextIO:
+    """Wrap a console stream so writes outside its active code page survive.
+
+    A redirected ``sys.stdout`` re-encodes with the ANSI code page and raises on
+    characters outside it (an emoji path logged on cp1252, for example), which
+    turns every log line into a logging error and loses the message. Reading the
+    underlying buffer and re-wrapping it with ``backslashreplace`` keeps the
+    content; ``stream`` itself is left untouched for embedders such as tox or
+    poetry. A console stream, or one without an underlying buffer, is returned
+    unchanged.
+    """
+    buffer = getattr(stream, "buffer", None)
+    if stream.isatty() or buffer is None:
+        return stream
+    return io.TextIOWrapper(buffer, encoding=stream.encoding, errors="backslashreplace", line_buffering=True)
+
+
+def setup_report(verbosity: int, show_pid: bool = False) -> int:  # ruff:ignore[boolean-positional-parameter-default]
     """Configure the root logger to print messages on stdout at the level the verbosity selects.
 
     :param verbosity: the number of ``-v`` flags, capped at the highest level
@@ -50,23 +68,6 @@ def setup_report(verbosity: int, show_pid: bool = False) -> int:
     LOGGER.debug("setup logging to %s", logging.getLevelName(level))
     logging.getLogger("distlib").setLevel(logging.ERROR)
     return verbosity
-
-
-# show_pid keeps its default for the existing setup_report callers
-def safe_console_stream(stream: TextIO) -> TextIO:
-    """Wrap a console stream so writes outside its active code page survive.
-
-    A redirected ``sys.stdout`` re-encodes with the ANSI code page and raises on characters outside it (an emoji path
-    logged on cp1252, for example), which turns every log line into a logging error and loses the message. Reading the
-    underlying buffer and re-wrapping it with ``backslashreplace`` keeps the content; ``stream`` itself is left
-    untouched for embedders such as tox or poetry. A console stream, or one without an underlying buffer, is returned
-    unchanged.
-
-    """
-    buffer = getattr(stream, "buffer", None)
-    if stream.isatty() or buffer is None:
-        return stream
-    return io.TextIOWrapper(buffer, encoding=stream.encoding, errors="backslashreplace", line_buffering=True)
 
 
 __all__ = [
