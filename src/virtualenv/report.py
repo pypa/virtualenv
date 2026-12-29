@@ -63,7 +63,9 @@ def safe_console_stream(stream: TextIO) -> TextIO:
     unchanged.
 
     :param stream: the stream the log handler would write to
+
     :returns: a stream that escapes unencodable characters instead of raising
+
     """
     buffer = getattr(stream, "buffer", None)
     if stream.isatty() or buffer is None:
