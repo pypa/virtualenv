@@ -274,6 +274,9 @@ working directory. Set ``VIRTUALENV_CONFIG_FILE`` to an explicit path to use one
 Configuration format
 ====================
 
+Put settings in the ``[virtualenv]`` section. If the file lacks that section, virtualenv ignores the file and reports
+the missing section in ``virtualenv --help``.
+
 Derive configuration keys from command-line options by stripping leading ``-`` and replacing remaining ``-`` with ``_``:
 
 .. code-block:: ini

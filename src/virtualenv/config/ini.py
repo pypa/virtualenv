@@ -105,11 +105,12 @@ class IniConfig:
     @property
     def epilog(self) -> str:
         """The help text line that describes the config file and whether it is active."""
-        state = (
-            "unavailable without a home directory"
-            if self.config_file is None
-            else f"{self.config_file} {self.STATE[self.has_config_file]}"
-        )
+        if self.config_file is None:
+            state = "unavailable without a home directory"
+        elif self.has_config_file and not self.has_virtualenv_section:
+            state = f"{self.config_file} missing [{self.section}] section"
+        else:
+            state = f"{self.config_file} {self.STATE[self.has_config_file]}"
         return (
             f"\nconfig file {state} "
             f"(change{'d' if self.is_env_var else ''} via env var {self.VIRTUALENV_CONFIG_FILE_ENV_VAR})"

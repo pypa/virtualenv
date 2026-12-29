@@ -36,6 +36,24 @@ def test_ini_can_be_overwritten_by_flag(tmp_path: Path, monkeypatch: pytest.Monk
     assert cast("ViaGlobalRefApi", session_via_cli(["venv", "--symlinks"]).creator).symlinks is True
 
 
+@pytest.mark.parametrize(
+    ("contents", "status"),
+    [
+        pytest.param("[virtualenv]\nprompt = demo", "active", id="active"),
+        pytest.param("[other]\nprompt = demo", "missing [virtualenv] section", id="other-section"),
+        pytest.param("", "missing [virtualenv] section", id="empty"),
+    ],
+)
+def test_ini_reports_section_status(tmp_path: Path, contents: str, status: str) -> None:
+    config_file = tmp_path / "virtualenv.ini"
+    config_file.write_text(contents, encoding="utf-8")
+    config = IniConfig(env={"VIRTUALENV_CONFIG_FILE": str(config_file)})
+
+    assert (
+        config.epilog == f"\nconfig file {config_file.resolve()} {status} (changed via env var VIRTUALENV_CONFIG_FILE)"
+    )
+
+
 def test_ini_that_fails_to_parse_is_ignored(invalid_ini: Path) -> None:
     config: Final[IniConfig] = IniConfig(env={"VIRTUALENV_CONFIG_FILE": str(invalid_ini)})
     assert (bool(config), config.has_virtualenv_section) == (False, False)
