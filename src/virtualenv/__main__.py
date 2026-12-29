@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+__lazy_modules__ = ["virtualenv.report"]
+
 import errno
 import logging
 import os
 import sys
 from time import perf_counter
 from typing import TYPE_CHECKING, Final
+
+from virtualenv.report import safe_console_stream
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -50,11 +54,12 @@ def run(
     try:
         LOGGER.warning(LogSession(cli_run(args, options, env=env), start))
     except ProcessCallFailedError as exception:
+        out = safe_console_stream(sys.stdout)
         # the failed command is reported to the user as it was run
-        print(f"subprocess call failed for {exception.cmd} with code {exception.code}")  # ruff:ignore[print]
+        print(f"subprocess call failed for {exception.cmd} with code {exception.code}", file=out)
         # the child's stdout is forwarded unchanged, not logged
-        print(exception.out, file=sys.stdout, end="")  # ruff:ignore[print]
-        # the child's stderr is forwarded unchanged, not logged
+        print(exception.out, file=out, end="")
+        # the child's stderr re-encodes with backslashreplace on its own
         print(exception.err, file=sys.stderr, end="")  # ruff:ignore[print]
         # exit with the failed command's status, without chaining its exception
         raise SystemExit(exception.code)  # ruff:ignore[raise-without-from-inside-except]
