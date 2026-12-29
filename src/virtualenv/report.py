@@ -66,8 +66,8 @@ def safe_console_stream(stream: TextIO) -> TextIO:
     A redirected ``sys.stdout`` re-encodes with the ANSI code page and raises on characters outside it (an emoji path
     logged on cp1252, for example), which turns every log line into a logging error and loses the message. Reading the
     underlying buffer and re-wrapping it with ``backslashreplace`` keeps the content; ``stream`` itself is left
-    untouched for embedders such as tox or poetry. A console stream, closed stream, or one without an underlying
-    buffer, is returned unchanged.
+    untouched for embedders such as tox or poetry. A console stream, closed stream, or one without an underlying buffer,
+    is returned unchanged.
 
     :param stream: the stream the log handler would write to
 
