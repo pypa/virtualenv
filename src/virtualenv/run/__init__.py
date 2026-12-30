@@ -208,27 +208,6 @@ def add_version_flag(parser: VirtualEnvConfigParser) -> None:
     )
 
 
-def _help_requested(args: Sequence[str] | None) -> bool:
-    # argparse only recognises help once enable_help adds it at the end of build_parser, after the staged
-    # parses have already acted on --reset-app-data and --upgrade-embed-wheels; spot the request the way
-    # argparse will, including abbreviated long options and combined short ones, but not past --, where
-    # -h and --help are the destination
-    for arg in args or ():
-        if arg == "--":
-            break
-        if arg.startswith("--"):
-            name = arg[2:].partition("=")[0]
-            if name and "help".startswith(name):
-                return True
-        elif arg.startswith("-") and arg != "-":
-            for char in arg[1:]:
-                if char == "h":
-                    return True
-                if char not in "vq":  # only the count flags combine with -h, anything else takes a value or errors
-                    break
-    return False
-
-
 def _do_report_setup(parser: VirtualEnvConfigParser, args: Sequence[str] | None, setup_logging: bool) -> None:
     level_map = ", ".join(f"{logging.getLevelName(line)}={c}" for c, line in sorted(LEVELS.items()))
     msg = "verbosity = verbose - quiet, default {}, mapping => {}"
@@ -246,6 +225,26 @@ def _do_report_setup(parser: VirtualEnvConfigParser, args: Sequence[str] | None,
     if setup_logging:
         # verbosity is int | None until the parser has parsed the flags
         setup_report(option.verbosity)  # ty: ignore[invalid-argument-type]
+
+
+def _help_requested(args: Sequence[str] | None) -> bool:
+    # argparse only recognizes help once enable_help adds it at the end of build_parser, after the staged
+    # parses have already acted on --reset-app-data and --upgrade-embed-wheels; spot the request the way
+    # argparse will, including abbreviated long options and combined short ones, but not past --, where
+    # -h and --help are the destination
+    for arg in args or ():
+        if arg == "--":
+            break
+        if arg.startswith("--"):
+            if (name := arg[2:].partition("=")[0]) and "help".startswith(name):
+                return True
+        elif arg.startswith("-") and arg != "-":
+            for char in arg[1:]:
+                if char == "h":
+                    return True
+                if char not in "vq":  # only the count flags combine with -h, anything else takes a value or errors
+                    break
+    return False
 
 
 def load_app_data(
