@@ -227,6 +227,22 @@ def _do_report_setup(parser: VirtualEnvConfigParser, args: Sequence[str] | None,
         setup_report(option.verbosity)  # ty: ignore[invalid-argument-type]
 
 
+def _is_long_help(arg: str) -> bool:
+    # argparse accepts any unambiguous abbreviation of --help
+    return arg.startswith("--") and bool(name := arg[2:].partition("=")[0]) and "help".startswith(name)
+
+
+def _is_short_help(arg: str) -> bool:
+    if not arg.startswith("-") or arg.startswith("--") or arg == "-":
+        return False
+    for char in arg[1:]:
+        if char == "h":
+            return True
+        if char not in "vq":  # only the count flags combine with -h, anything else takes a value or errors
+            break
+    return False
+
+
 def _help_requested(args: Sequence[str] | None) -> bool:
     # argparse only recognizes help once enable_help adds it at the end of build_parser, after the staged
     # parses have already acted on --reset-app-data and --upgrade-embed-wheels; spot the request the way
@@ -235,15 +251,8 @@ def _help_requested(args: Sequence[str] | None) -> bool:
     for arg in args or ():
         if arg == "--":
             break
-        if arg.startswith("--"):
-            if (name := arg[2:].partition("=")[0]) and "help".startswith(name):
-                return True
-        elif arg.startswith("-") and arg != "-":
-            for char in arg[1:]:
-                if char == "h":
-                    return True
-                if char not in "vq":  # only the count flags combine with -h, anything else takes a value or errors
-                    break
+        if _is_long_help(arg) or _is_short_help(arg):
+            return True
     return False
 
 

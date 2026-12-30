@@ -164,7 +164,7 @@ def test_help_shows_default_app_data(
     [
         pytest.param("--help", id="long"),
         pytest.param("-h", id="short"),
-        pytest.param("--hel", id="abbreviated"),
+        pytest.param("--he", id="abbreviated"),
         pytest.param("-vh", id="combined"),
     ],
 )
