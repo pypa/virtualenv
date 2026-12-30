@@ -147,7 +147,7 @@ def build_parser(
     )
     _do_report_setup(parser, args, setup_logging)
     options = load_app_data(args, parser, options)
-    handle_extra_commands(options)
+    handle_extra_commands(options, args)
 
     discover = get_discover(parser, args)
     # the parser carries the discovered interpreter to the session
@@ -208,6 +208,27 @@ def add_version_flag(parser: VirtualEnvConfigParser) -> None:
     )
 
 
+def _help_requested(args: Sequence[str] | None) -> bool:
+    # argparse only recognises help once enable_help adds it at the end of build_parser, after the staged
+    # parses have already acted on --reset-app-data and --upgrade-embed-wheels; spot the request the way
+    # argparse will, including abbreviated long options and combined short ones, but not past --, where
+    # -h and --help are the destination
+    for arg in args or ():
+        if arg == "--":
+            break
+        if arg.startswith("--"):
+            name = arg[2:].partition("=")[0]
+            if name and "help".startswith(name):
+                return True
+        elif arg.startswith("-") and arg != "-":
+            for char in arg[1:]:
+                if char == "h":
+                    return True
+                if char not in "vq":  # only the count flags combine with -h, anything else takes a value or errors
+                    break
+    return False
+
+
 def _do_report_setup(parser: VirtualEnvConfigParser, args: Sequence[str] | None, setup_logging: bool) -> None:
     level_map = ", ".join(f"{logging.getLevelName(line)}={c}" for c, line in sorted(LEVELS.items()))
     msg = "verbosity = verbose - quiet, default {}, mapping => {}"
@@ -219,7 +240,7 @@ def _do_report_setup(parser: VirtualEnvConfigParser, args: Sequence[str] | None,
     verbosity.add_argument("-v", "--verbose", action="count", dest="verbose", help="increase verbosity", default=2)
     verbosity.add_argument("-q", "--quiet", action="count", dest="quiet", help="decrease verbosity", default=0)
     # do not configure logging if only help is requested, as no logging is required for this
-    if args and any(i in args for i in ("-h", "--help")):
+    if _help_requested(args):
         return
     option, _ = parser.parse_known_args(args)
     if setup_logging:
@@ -270,20 +291,23 @@ def load_app_data(
         # build the default only when no folder was given, since building it creates the folder or, when read-only,
         # requires it to exist; it is also stored on the action so that --help still shows it
         options.app_data = app_data.default = make_app_data(None, read_only=options.read_only_app_data, env=options.env)
-    if options.reset_app_data:
+    # help is only enabled once every component has added its options, so a help request reaches this
+    # staged parse first; it must not delete the cache on its way to printing the help text
+    if options.reset_app_data and not _help_requested(args):
         options.app_data.reset()
     return options
 
 
-def handle_extra_commands(options: VirtualEnvOptions) -> None:
+def handle_extra_commands(options: VirtualEnvOptions, args: Sequence[str] | None = None) -> None:
     """Run the extra commands that exit once they finish, such as the embedded wheel upgrade.
 
     :param options: the parsed options
+    :param args: the command line arguments, used to leave a help request to the parser
 
     :raises SystemExit: with the result of the extra command, after it runs
 
     """
-    if options.upgrade_embed_wheels:
+    if options.upgrade_embed_wheels and not _help_requested(args):
         result = manual_upgrade(options.app_data, options.env)
         raise SystemExit(result)
 

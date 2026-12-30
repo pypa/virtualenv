@@ -159,6 +159,44 @@ def test_help_shows_default_app_data(
     ) == (0, True)
 
 
+@pytest.mark.parametrize(
+    "help_arg",
+    [
+        pytest.param("--help", id="long"),
+        pytest.param("-h", id="short"),
+        pytest.param("--hel", id="abbreviated"),
+        pytest.param("-vh", id="combined"),
+    ],
+)
+def test_help_does_not_reset_app_data(tmp_path: Path, capsys: pytest.CaptureFixture[str], help_arg: str) -> None:
+    cache: Final[Path] = tmp_path / "cache"
+    cache.mkdir()
+    marker: Final[Path] = cache / "marker.txt"
+    marker.touch()
+    with pytest.raises(SystemExit) as context:
+        cli_run(args=["--app-data", str(cache), "--reset-app-data", help_arg])
+    assert (context.value.code, marker.exists(), "usage: virtualenv" in capsys.readouterr().out) == (0, True, True)
+
+
+def test_help_does_not_upgrade_embed_wheels(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], mocker: MockerFixture
+) -> None:
+    upgrade: Final[MockType] = mocker.patch("virtualenv.run.manual_upgrade", autospec=True, return_value=7)
+    with pytest.raises(SystemExit) as context:
+        cli_run(args=["--app-data", str(tmp_path / "cache"), "--upgrade-embed-wheels", "--help"])
+    assert (context.value.code, upgrade.called, "usage: virtualenv" in capsys.readouterr().out) == (0, False, True)
+
+
+def test_reset_still_runs_when_help_is_the_destination(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    cache: Final[Path] = tmp_path / "cache"
+    cache.mkdir()
+    marker: Final[Path] = cache / "marker.txt"
+    marker.touch()
+    session = cli_run(args=["--app-data", str(cache), "--reset-app-data", "--no-seed", "--", "--help"])
+    assert (marker.exists(), session.creator.dest) == (False, tmp_path / "--help")
+
+
 @pytest.mark.parametrize("override", [pytest.param("", id="empty"), pytest.param(" ", id="space")])
 def test_reset_with_empty_app_data_override_resets_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, override: str
