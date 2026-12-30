@@ -227,6 +227,19 @@ def _do_report_setup(parser: VirtualEnvConfigParser, args: Sequence[str] | None,
         setup_report(option.verbosity)  # ty: ignore[invalid-argument-type]
 
 
+def _help_requested(args: Sequence[str] | None) -> bool:
+    # argparse only recognizes help once enable_help adds it at the end of build_parser, after the staged
+    # parses have already acted on --reset-app-data and --upgrade-embed-wheels; spot the request the way
+    # argparse will, including abbreviated long options and combined short ones, but not past --, where
+    # -h and --help are the destination
+    for arg in args or ():
+        if arg == "--":
+            break
+        if _is_long_help(arg) or _is_short_help(arg):
+            return True
+    return False
+
+
 def _is_long_help(arg: str) -> bool:
     # argparse accepts any unambiguous abbreviation of --help
     return arg.startswith("--") and bool(name := arg[2:].partition("=")[0]) and "help".startswith(name)
@@ -240,19 +253,6 @@ def _is_short_help(arg: str) -> bool:
             return True
         if char not in "vq":  # only the count flags combine with -h, anything else takes a value or errors
             break
-    return False
-
-
-def _help_requested(args: Sequence[str] | None) -> bool:
-    # argparse only recognizes help once enable_help adds it at the end of build_parser, after the staged
-    # parses have already acted on --reset-app-data and --upgrade-embed-wheels; spot the request the way
-    # argparse will, including abbreviated long options and combined short ones, but not past --, where
-    # -h and --help are the destination
-    for arg in args or ():
-        if arg == "--":
-            break
-        if _is_long_help(arg) or _is_short_help(arg):
-            return True
     return False
 
 
