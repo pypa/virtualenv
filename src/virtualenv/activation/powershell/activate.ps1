@@ -260,7 +260,12 @@ if (!$env:VIRTUAL_ENV_DISABLE_PROMPT) {
     New-Variable -Name _PYTHON_VENV_PROMPT_PREFIX -Description "Python virtual environment prompt prefix" -Scope Global -Option ReadOnly -Visibility Public -Value $Prompt
 
     function global:prompt {
+        $lastCommandSucceeded = $?
         Write-Host -NoNewline -ForegroundColor Green "($($_PYTHON_VENV_PROMPT_PREFIX)) "
+        # Write-Host set $? to true, and only a failing command sets it back to false for the original prompt
+        if (!$lastCommandSucceeded) {
+            Write-Error 'failure' -ErrorAction Ignore
+        }
         _old_virtual_prompt
     }
 }
