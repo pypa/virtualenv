@@ -185,3 +185,18 @@ def pip_wheel(tmp_path: Path) -> Callable[[str, str], Wheel]:
         return Wheel(path)
 
     return build
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        pytest.param("bundle", None, id="bundle"),
+        pytest.param(" bundle ", None, id="bundle-whitespace"),
+        pytest.param("embed", None, id="embed"),
+        pytest.param(" embed\r", None, id="embed-whitespace"),
+        pytest.param(None, None, id="none"),
+        pytest.param(" 26.3\r", "26.3", id="version-whitespace"),
+    ],
+)
+def test_of_version_strips_non_version_keywords(value: str | None, expected: str | None) -> None:
+    assert Version.of_version(value) == expected

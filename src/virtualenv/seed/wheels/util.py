@@ -226,7 +226,7 @@ class Version:
         :returns: the validated version, ``None`` when the value is not a version
 
         """
-        return None if value is None or value in Version.non_version else Version.validate(value)
+        return None if value is None or value.strip() in Version.non_version else Version.validate(value)
 
     @staticmethod
     def validate(value: str) -> str:
