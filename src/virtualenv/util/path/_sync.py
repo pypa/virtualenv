@@ -33,6 +33,8 @@ if TYPE_CHECKING:
     _ExcInfo = BaseException | tuple[type[BaseException], BaseException, TracebackType]
 
 _LOGGER: Final[logging.Logger] = logging.getLogger(__name__)
+# PyPy 3.9 exposes st_reparse_tag but omits IO_REPARSE_TAG_MOUNT_POINT from stat.
+_MOUNT_POINT_TAG: Final[int] = 0xA0000003
 
 
 def ensure_within(root: Path, path: Path) -> None:
@@ -51,8 +53,6 @@ def ensure_within(root: Path, path: Path) -> None:
         raise ValueError(msg)
     ensure_dir(root)
     folder = root
-    # PyPy 3.9 exposes st_reparse_tag but omits IO_REPARSE_TAG_MOUNT_POINT from stat.
-    mount_point_tag: Final[int] = 0xA0000003
     for part in parts:
         folder /= part
         try:
@@ -60,7 +60,7 @@ def ensure_within(root: Path, path: Path) -> None:
         except FileNotFoundError:
             pass
         else:
-            if os.name == "nt" and metadata.st_reparse_tag == mount_point_tag:
+            if os.name == "nt" and metadata.st_reparse_tag == _MOUNT_POINT_TAG:
                 _LOGGER.warning("replace environment directory junction %s", folder)
                 folder.rmdir()
             elif S_ISLNK(metadata.st_mode):
@@ -70,7 +70,7 @@ def ensure_within(root: Path, path: Path) -> None:
             folder.mkdir()
         except FileExistsError:
             created: Final[os.stat_result] = folder.lstat()
-            if not S_ISDIR(created.st_mode) or (os.name == "nt" and created.st_reparse_tag == mount_point_tag):
+            if not _is_real_dir(created):
                 msg: Final[str] = f"environment directory is not a real directory: {folder}"
                 raise NotADirectoryError(msg) from None
 
@@ -84,6 +84,11 @@ def ensure_dir(path: Path) -> None:
     if not path.exists():
         _LOGGER.debug("create folder %s", path)
         os.makedirs(str(path))
+
+
+def _is_real_dir(metadata: os.stat_result) -> bool:
+    # a junction reports a directory mode but points elsewhere
+    return S_ISDIR(metadata.st_mode) and not (os.name == "nt" and metadata.st_reparse_tag == _MOUNT_POINT_TAG)
 
 
 def write_file(path: Path, data: bytes) -> None:
@@ -180,6 +185,29 @@ class _Debug:
         return f"{'directory ' if self.src.is_dir() else ''}{self.src!s} to {self.dest!s}"
 
 
+def clear_dir(path: Path) -> None:
+    """Delete everything inside a folder, keeping the folder itself and not following links found in it.
+
+    :param path: the folder to empty
+
+    :raises NotADirectoryError: when the folder is a link, a mount point junction or not a directory
+
+    """
+    root = Path(windows_extended_path(str(path))) if os.name == "nt" else path
+    # a concurrent run may delete the folder first, as safe_delete allows for
+    with suppress(FileNotFoundError):
+        # checked again here because the destination can be swapped for a link after argument parsing
+        if not _is_real_dir(root.lstat()):
+            msg: Final[str] = f"environment directory is not a real directory: {path}"
+            raise NotADirectoryError(msg)
+        for entry in list(root.iterdir()):
+            with suppress(FileNotFoundError):
+                if _is_real_dir(entry.lstat()):
+                    safe_delete(entry)
+                else:
+                    remove_file(entry)
+
+
 def safe_delete_read_only(dest: Path) -> None:
     """Delete a folder tree that may hold directories closed by ``make_tree_read_only``.
 
@@ -243,6 +271,7 @@ def _copy_file(src: Path, dest: Path, *, executable: bool = False) -> None:
 
 
 __all__ = [
+    "clear_dir",
     "copy",
     "ensure_dir",
     "ensure_within",

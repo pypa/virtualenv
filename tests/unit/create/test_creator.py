@@ -158,6 +158,34 @@ def test_clear_direct_destination(tmp_path: Path, destination: str) -> None:
     assert (session.creator.dest, marker.exists(), (target / "pyvenv.cfg").is_file()) == (target.resolve(), False, True)
 
 
+def test_clear_working_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    old_file: Final[Path] = tmp_path / "old.txt"
+    old_file.write_text("old", encoding="utf-8")
+    old_folder: Final[Path] = tmp_path / "old"
+    old_folder.mkdir()
+    (old_folder / "old.txt").write_text("old", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    cli_run([".", "--clear", "--prompt", ".", "--no-seed"])
+    # a relative path only resolves while the working directory is still the folder on disk
+    assert (old_file.exists(), old_folder.exists(), Path("pyvenv.cfg").is_file()) == (False, False, True)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows deletion ignores directory permissions")
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root bypasses the permission bits")
+def test_clear_below_read_only_parent(tmp_path: Path) -> None:
+    parent: Final[Path] = tmp_path / "parent"
+    target: Final[Path] = parent / "env"
+    target.mkdir(parents=True)
+    marker: Final[Path] = target / "old.txt"
+    marker.write_text("old", encoding="utf-8")
+    parent.chmod(0o555)
+    try:
+        cli_run([str(target), "--clear", "--no-seed"])
+    finally:
+        parent.chmod(0o755)
+    assert (marker.exists(), (target / "pyvenv.cfg").is_file()) == (False, True)
+
+
 class _GeneratedFile(NamedTuple):
     name: str
     folder: Callable[[Creator], Path]

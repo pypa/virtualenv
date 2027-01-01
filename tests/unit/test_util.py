@@ -27,6 +27,7 @@ from virtualenv.info import fs_supports_symlink
 from virtualenv.util import zipapp
 from virtualenv.util.lock import ReentrantFileLock, Timeout
 from virtualenv.util.path import (
+    clear_dir,
     copy,
     ensure_within,
     get_short_path_name,
@@ -1167,6 +1168,54 @@ def test_safe_delete_refuses_a_directory_link_as_the_root(
         True,
         "kept",
     )
+
+
+@pytest.mark.parametrize("make_link", _DIRECTORY_LINKS)
+def test_clear_dir_empties_the_folder_without_following_a_directory_link(
+    tmp_path: Path, kept: Path, make_link: Callable[[Path, Path], None]
+) -> None:
+    target: Final[Path] = tmp_path / "target"
+    (target / "sub").mkdir(parents=True)
+    (target / "sub" / "old.txt").write_text("old", encoding="utf-8")
+    (target / "old.txt").write_text("old", encoding="utf-8")
+    make_link(target / "link", kept.parent)
+
+    clear_dir(target)
+
+    assert (list(target.iterdir()), kept.read_text(encoding="utf-8"), kept.stat().st_mode & S_IWUSR) == ([], "kept", 0)
+
+
+@pytest.mark.parametrize("make_link", _DIRECTORY_LINKS)
+def test_clear_dir_refuses_a_directory_link_as_the_root(
+    tmp_path: Path, kept: Path, make_link: Callable[[Path, Path], None]
+) -> None:
+    link: Final[Path] = tmp_path / "link"
+    make_link(link, kept.parent)
+
+    with pytest.raises(NotADirectoryError, match="not a real directory"):
+        clear_dir(link)
+
+    assert (os.path.lexists(link), kept.read_text(encoding="utf-8")) == (True, "kept")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows MAX_PATH")
+def test_clear_dir_removes_files_past_max_path(tmp_path: Path) -> None:
+    target: Final[Path] = tmp_path / "target"
+    target.mkdir()
+    # only the extended-length form of the folder reaches a direct entry whose full path is past MAX_PATH
+    deep: Final[Path] = Path(f"\\\\?\\{target}", "f" * 250)
+    deep.write_text("cached", encoding="utf-8")
+    deep.chmod(S_IREAD)
+
+    clear_dir(target)
+
+    assert (list(tmp_path.iterdir()), list(target.iterdir())) == ([target], [])
+
+
+def test_clear_dir_missing_path_is_noop(tmp_path: Path) -> None:
+    clear_dir(tmp_path / "does-not-exist")  # a concurrent run may delete the folder first
+
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows deletion ignores directory permissions")
