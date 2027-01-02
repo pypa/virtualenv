@@ -566,6 +566,35 @@ def test_cshell_reactivation_restores_original_path(csh_plain_activate: Path) ->
     assert result.stdout == "PATH=</original/path>\n", result.stderr
 
 
+@pytest.mark.skipif(IS_WIN or _TCSH is None, reason="requires tcsh")
+@pytest.mark.parametrize(
+    ("name", "backup", "original"),
+    [
+        pytest.param("PATH", "_OLD_VIRTUAL_PATH", f"/child{os.pathsep}{os.environ['PATH']}", id="path"),
+        pytest.param("PYTHONHOME", "_OLD_VIRTUAL_PYTHONHOME", "/child", id="pythonhome"),
+        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "/child", id="pkg-config-path"),
+        pytest.param("TCL_LIBRARY", "_OLD_VIRTUAL_TCL_LIBRARY", "/child", id="tcl-library"),
+        pytest.param("TK_LIBRARY", "_OLD_VIRTUAL_TK_LIBRARY", "/child", id="tk-library"),
+    ],
+)
+def test_cshell_activation_ignores_inherited_backup(
+    csh_plain_activate: Path, name: str, backup: str, original: str
+) -> None:
+    result = run(
+        [_TCSH, "-f"],
+        input=f"source {csh_plain_activate}\ndeactivate\nprintenv {name}\n",
+        # a parent shell exports the PATH backup next to every other one
+        env={**os.environ, name: original, "_OLD_VIRTUAL_PATH": "/parent", backup: "/parent"},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=90,
+        check=False,
+    )
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, f"{original}\n", "")
+
+
 @pytest.mark.slow
 @pytest.mark.skipif(_tcsh_has_issue_117(), reason="https://github.com/tcsh-org/tcsh/issues/117")
 def test_csh(activation_tester_class, activation_tester) -> None:

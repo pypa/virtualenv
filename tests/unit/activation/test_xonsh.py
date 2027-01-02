@@ -90,6 +90,30 @@ def test_xonsh_restores_pythonhome_without_exported_sentinel(
     assert [json.loads(line) for line in xonsh(script).splitlines()] == [original, None, original]
 
 
+@_NEEDS_XONSH
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        pytest.param("PATH", ["/child"], id="path"),
+        pytest.param("PKG_CONFIG_PATH", ["/child"], id="pkg-config-path"),
+        pytest.param("PYTHONHOME", "/child", id="pythonhome"),
+        pytest.param("TCL_LIBRARY", "/child", id="tcl-library"),
+        pytest.param("TK_LIBRARY", "/child", id="tk-library"),
+    ],
+)
+def test_xonsh_activation_ignores_inherited_backup(
+    tmp_path: Path, xonsh: _Xonsh, name: str, value: str | list[str]
+) -> None:
+    session: Final[Session] = cli_run([str(tmp_path / "env"), "--no-seed", "--activators", "xonsh"])
+    activate: Final[Path] = session.creator.bin_dir / "activate.xsh"
+    # set in the script, since a foreign PYTHONHOME would stop xonsh's own interpreter from starting
+    script: Final[str] = (
+        f"import json\n__xonsh__.env[{name!r}] = {value!r}\nsource @({str(activate)!a})\ndeactivate\n"
+        f"value = __xonsh__.env[{name!r}]\nprint(json.dumps(value if isinstance(value, str) else list(value)))\n"
+    )
+    assert json.loads(xonsh(script, **{f"_OLD_VIRTUAL_{name}": "/parent"})) == value
+
+
 @pytest.mark.parametrize(
     ("tcl_lib", "tk_lib"),
     [

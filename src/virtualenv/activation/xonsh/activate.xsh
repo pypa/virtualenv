@@ -87,7 +87,9 @@ class _VirtualEnvActivator:
             __xonsh__.xontrib.virtualenv.deactivate(["nondestructive"])
         __xonsh__.xontrib.virtualenv = self
         aliases["deactivate"] = self.deactivate
-        self.deactivate(["nondestructive"])  # wipe any stale state from a prior activation
+        # a live activation is undone above, so a parent shell exported any backup still here
+        for name in self.managed_vars:
+            self.env.pop(self._backup_name(name), None)
 
         $VIRTUAL_ENV = self.embedded_virtual_env
         $VIRTUAL_ENV_PROMPT = self.embedded_virtual_prompt or basename($VIRTUAL_ENV)

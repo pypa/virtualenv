@@ -48,6 +48,90 @@ def test_fish_restores_pythonhome(tmp_path: Path, original: str) -> None:
 
 @pytest.mark.skipif(IS_WIN or _FISH is None, reason="fish is required")
 @pytest.mark.parametrize(
+    ("name", "backup", "original", "inherited"),
+    [
+        pytest.param("PATH", "_OLD_VIRTUAL_PATH", f"/child{os.pathsep}{os.environ['PATH']}", "/parent", id="path"),
+        pytest.param("PYTHONHOME", "_OLD_VIRTUAL_PYTHONHOME", "/child", "/parent", id="pythonhome"),
+        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "/child", "/parent", id="pkg-config-path"),
+        # an empty backup makes deactivate erase the variable
+        pytest.param("PKG_CONFIG_PATH", "_OLD_PKG_CONFIG_PATH", "/child", "", id="pkg-config-path-empty"),
+        pytest.param("TCL_LIBRARY", "_OLD_VIRTUAL_TCL_LIBRARY", "/child", "/parent", id="tcl-library"),
+        pytest.param("TK_LIBRARY", "_OLD_VIRTUAL_TK_LIBRARY", "/child", "/parent", id="tk-library"),
+    ],
+)
+def test_fish_activation_ignores_inherited_backup(
+    tmp_path: Path, name: str, backup: str, original: str, inherited: str
+) -> None:
+    session = cli_run(["--no-seed", "--activators", "fish", str(tmp_path / "env")])
+    result = subprocess.run(
+        [
+            _FISH,
+            "--no-config",
+            "-c",
+            f"source '{session.creator.bin_dir / 'activate.fish'}'; deactivate; printf %s \"${name}\"",
+        ],
+        env={**os.environ, name: original, backup: inherited},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+    assert (result.returncode, result.stdout, result.stderr) == (0, original, "")
+
+
+@pytest.mark.skipif(IS_WIN or _FISH is None, reason="fish is required")
+def test_fish_child_shell_keeps_its_path(tmp_path: Path) -> None:
+    parent, child = (
+        cli_run(["--no-seed", "--activators", "fish", str(tmp_path / name)]).creator for name in ("parent", "child")
+    )
+    script = tmp_path / "child.fish"
+    script.write_text(
+        f"set -gx PATH /child $PATH\nsource '{child.bin_dir / 'activate.fish'}'\necho $PATH[1..3]\n", encoding="utf-8"
+    )
+    result = subprocess.run(
+        [
+            _FISH,
+            "--no-config",
+            "-c",
+            f"source '{parent.bin_dir / 'activate.fish'}'; '{_FISH}' --no-config '{script}'",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+    assert (result.returncode, result.stdout, result.stderr) == (0, f"{child.bin_dir} /child {parent.bin_dir}\n", "")
+
+
+@pytest.mark.skipif(IS_WIN or _FISH is None, reason="fish is required")
+def test_fish_switching_environments_restores_path(tmp_path: Path) -> None:
+    first, second = (
+        cli_run(["--no-seed", "--activators", "fish", str(tmp_path / name)]).creator for name in ("first", "second")
+    )
+    result = subprocess.run(
+        [
+            _FISH,
+            "--no-config",
+            "-c",
+            (
+                f"set --path original $PATH; source '{first.bin_dir / 'activate.fish'}'; "
+                f"source '{second.bin_dir / 'activate.fish'}'; contains '{first.bin_dir}' $PATH; echo $status; "
+                'deactivate; test "$PATH" = "$original"; echo $status'
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+    assert (result.returncode, result.stdout, result.stderr) == (0, "1\n0\n", "")
+
+
+@pytest.mark.skipif(IS_WIN or _FISH is None, reason="fish is required")
+@pytest.mark.parametrize(
     "value",
     [
         pytest.param("", id="empty"),

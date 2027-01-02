@@ -7,9 +7,11 @@ if [ "${BASH_SOURCE-}" = "$0" ]; then
     exit 33
 fi
 
-# A new shell can inherit the Windows PATH backup from batch activation.
+# A new shell can inherit the backups that batch, fish or xonsh activation exports. Without a deactivate function they
+# are not this shell's own values, so restoring them would drop what the shell set since.
 if [ "$(command -v deactivate)" != deactivate ]; then
-    unset _OLD_VIRTUAL_PATH
+    unset _OLD_VIRTUAL_PATH _OLD_VIRTUAL_PYTHONHOME _OLD_PKG_CONFIG_PATH
+    unset _OLD_VIRTUAL_TCL_LIBRARY _OLD_VIRTUAL_TK_LIBRARY
 fi
 
 deactivate () {

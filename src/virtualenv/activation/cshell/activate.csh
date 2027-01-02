@@ -12,6 +12,14 @@ if ($?histchars) then
     unset histchars
 endif
 
+# This script keeps its backups in shell variables, so an environment variable of the same name is one that batch, fish
+# or xonsh activation exported from a parent shell, and restoring it would drop what this shell set since.
+unsetenv _OLD_VIRTUAL_PATH
+unsetenv _OLD_VIRTUAL_PYTHONHOME
+unsetenv _OLD_PKG_CONFIG_PATH
+unsetenv _OLD_VIRTUAL_TCL_LIBRARY
+unsetenv _OLD_VIRTUAL_TK_LIBRARY
+
 # Undo an activation that is still in effect, otherwise its values get saved as the ones to restore
 if ($?_OLD_VIRTUAL_PATH) source __VIRTUAL_ENV__"/"__BIN_NAME__"/deactivate.csh"
 
