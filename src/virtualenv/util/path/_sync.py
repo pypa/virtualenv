@@ -16,7 +16,8 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 from stat import S_IMODE, S_ISDIR, S_ISLNK, S_IWUSR, S_IXGRP, S_IXOTH, S_IXUSR
-from typing import TYPE_CHECKING, Final
+from time import sleep
+from typing import TYPE_CHECKING, Final, TypeVar
 
 from ._permission import owner_executable_mode
 from .windows import windows_extended_path
@@ -31,6 +32,8 @@ if TYPE_CHECKING:
     from types import TracebackType
 
     _ExcInfo = BaseException | tuple[type[BaseException], BaseException, TracebackType]
+
+_T = TypeVar("_T")
 
 _LOGGER: Final[logging.Logger] = logging.getLogger(__name__)
 
@@ -196,6 +199,23 @@ def safe_delete_read_only(dest: Path) -> None:
     safe_delete(dest)
 
 
+def retry_while_busy(func: Callable[[], _T], *, retries: int) -> _T:
+    """Run a function again while Windows reports another process holding a file it needs moved.
+
+    :param func: the operation to attempt, called again while it raises ``PermissionError``
+    :param retries: how many times to wait 10 ms and retry on Windows, ignored elsewhere
+
+    :returns: whatever ``func`` returns
+
+    """
+    # Windows refuses to open a file another process is replacing, and to replace a file another process has open
+    for _ in range(retries if os.name == "nt" else 0):
+        with suppress(PermissionError):
+            return func()
+        sleep(0.01)
+    return func()
+
+
 def copy(src: Path, dest: Path, *, executable: bool = False) -> None:
     """Copy a file, or a folder tree, to the destination.
 
@@ -247,6 +267,7 @@ __all__ = [
     "ensure_dir",
     "ensure_within",
     "remove_file",
+    "retry_while_busy",
     "safe_delete",
     "safe_delete_read_only",
     "symlink",

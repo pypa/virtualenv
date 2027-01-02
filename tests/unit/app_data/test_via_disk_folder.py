@@ -90,7 +90,7 @@ def test_json_store_write_keeps_mode_and_group(store: JSONStoreDisk) -> None:
 def test_json_store_write_waits_for_reader(store: JSONStoreDisk, mocker: MockerFixture) -> None:
     with store.file.open(encoding="utf-8") as reader:
         sleep: Final[MockType] = mocker.patch(
-            "virtualenv.app_data.via_disk_folder.sleep", autospec=True, side_effect=lambda _: reader.close()
+            "virtualenv.util.path._sync.sleep", autospec=True, side_effect=lambda _: reader.close()
         )
         store.write(_NEW)
 
@@ -106,7 +106,7 @@ def test_json_store_read_waits_for_writer(store: JSONStoreDisk, mocker: MockerFi
 
 @pytest.fixture
 def sleep(mocker: MockerFixture) -> MockType:
-    return mocker.patch("virtualenv.app_data.via_disk_folder.sleep", autospec=True)
+    return mocker.patch("virtualenv.util.path._sync.sleep", autospec=True)
 
 
 def test_json_store_denied_read_gives_up_soon(store: JSONStoreDisk, mocker: MockerFixture, sleep: MockType) -> None:
