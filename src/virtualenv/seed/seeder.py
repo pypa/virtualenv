@@ -32,7 +32,7 @@ class Seeder(ABC):
 
     @classmethod
     # the base hook takes the interpreter, this seeder does not read it
-    def cannot_seed(cls, interpreter: PythonInfo) -> str | None:  # ruff:ignore[unused-class-method-argument]
+    def cannot_seed(cls, interpreter: PythonInfo) -> str | None:  # ruff:ignore[unused-class-method-parameter]
         """Explain why this seeder cannot install seed packages for the given interpreter.
 
         :param interpreter: the interpreter the environment is based on

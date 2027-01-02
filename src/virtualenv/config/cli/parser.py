@@ -30,10 +30,10 @@ class ExtendAction(Action):
 
     def __call__(
         self,
-        parser: ArgumentParser,  # ruff:ignore[unused-method-argument] - required argparse signature
+        parser: ArgumentParser,  # ruff:ignore[unused-method-parameter] - required argparse signature
         namespace: Namespace,
         values: Sequence[object] | None,
-        option_string: str | None = None,  # ruff:ignore[unused-method-argument] - required argparse signature
+        option_string: str | None = None,  # ruff:ignore[unused-method-parameter] - required argparse signature
     ) -> None:
         options = cast("VirtualEnvOptions", namespace)
         previous = getattr(options, self.dest) if options.get_source(self.dest) == "cli" else []
@@ -60,9 +60,9 @@ class VersionAction(Action):
     def __call__(
         self,
         parser: ArgumentParser,
-        namespace: Namespace,  # ruff:ignore[unused-method-argument] - required argparse signature
-        values: Sequence[object] | None,  # ruff:ignore[unused-method-argument] - required argparse signature
-        option_string: str | None = None,  # ruff:ignore[unused-method-argument] - required argparse signature
+        namespace: Namespace,  # ruff:ignore[unused-method-parameter] - required argparse signature
+        values: Sequence[object] | None,  # ruff:ignore[unused-method-parameter] - required argparse signature
+        option_string: str | None = None,  # ruff:ignore[unused-method-parameter] - required argparse signature
     ) -> None:
         # pythonw runs without a stdout, so print to stderr there as argparse does
         print(self.version, file=sys.stdout or sys.stderr)

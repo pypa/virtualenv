@@ -23,7 +23,7 @@ LOGGER: Final[logging.Logger] = logging.getLogger()  # simplint: ignore[module-v
 
 
 # show_pid keeps its default for the existing setup_report callers
-def setup_report(verbosity: int, show_pid: bool = False) -> int:  # ruff:ignore[boolean-default-value-positional-argument]
+def setup_report(verbosity: int, show_pid: bool = False) -> int:  # ruff:ignore[boolean-positional-parameter-default]
     """Configure the root logger to print messages on stdout at the level the verbosity selects.
 
     :param verbosity: the number of ``-v`` flags, capped at the highest level

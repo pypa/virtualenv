@@ -191,7 +191,7 @@ def _create_zipapp(dest: str, packages: dict[str, dict[str, dict[str, WheelForVe
     print(f"zipapp created at {dest} with size {os.path.getsize(dest) / 1024 / 1024:.2f}MB")  # ruff:ignore[print]
 
 
-def _write_wheel(  # ruff:ignore[too-many-arguments]  # the wheel walk passes its index state down
+def _write_wheel(  # ruff:ignore[too-many-parameters]  # the wheel walk passes its index state down
     name: str,
     platform: str,
     wheel_data: WheelForVersion,
@@ -218,7 +218,7 @@ def _write_wheel(  # ruff:ignore[too-many-arguments]  # the wheel walk passes it
             del content
 
 
-def _index_file(  # ruff:ignore[too-many-arguments]  # each index entry needs the wheel and the target tables
+def _index_file(  # ruff:ignore[too-many-parameters]  # each index entry needs the wheel and the target tables
     name: str,
     platform: str,
     wheel_data: WheelForVersion,

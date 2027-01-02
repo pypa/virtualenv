@@ -12,7 +12,7 @@ workflows:
         - 'actions/download-artifact@v8.0.2'
         - 'actions/upload-artifact@v7.0.2'
         - 'astral-sh/setup-uv@v10.4.2'
-        - 'github/codeql-action@v4.39.5'
+        - 'github/codeql-action@v4.39.7'
         - 'tox-dev/github-workflows@6.9.0'
     '.github/workflows/codeql.yaml': []
     '.github/workflows/dependency-review.yaml':
@@ -98,9 +98,9 @@ dependencies:
         commit: 'sha1-36300bab3f61b84e19f32b6bd26b7897f3c7e951'
         owner_id: 115962839
         repo_id: 846733598
-    'github/codeql-action@v4.39.5':
-        ref: 'v4.39.5'
-        commit: 'sha1-915412ff23e8b7659517e607487dbeae018f2934'
+    'github/codeql-action@v4.39.7':
+        ref: 'v4.39.7'
+        commit: 'sha1-536ab0cf61cdc964bbc218ac93b5274e7c297b2c'
         owner_id: 9919
         repo_id: 259445878
     'pypa/gh-action-pypi-publish@v1.14.3':

@@ -287,7 +287,7 @@ def temp_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         pytest.param(["--upgrade-embed-wheels"], SystemExit, id="upgrade-embed-wheels"),
     ],
 )
-def test_failed_run_removes_temporary_app_data(  # ruff:ignore[too-many-arguments]  # fixtures plus the two parameters
+def test_failed_run_removes_temporary_app_data(  # ruff:ignore[too-many-parameters]  # fixtures plus the two parameters
     tmp_path: Path,
     temp_root: Path,
     mocker: MockerFixture,

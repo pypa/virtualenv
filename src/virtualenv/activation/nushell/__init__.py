@@ -47,7 +47,7 @@ class NushellActivator(ViaTemplateActivator):  # fmt: skip
         return f"r{wrapping}'{string}'{wrapping}"
 
     # the replacement hook signature, nushell needs neither argument
-    def replacements(self, creator: Creator, dest_folder: Path) -> dict[str, str]:  # ruff:ignore[unused-method-argument]
+    def replacements(self, creator: Creator, dest_folder: Path) -> dict[str, str]:  # ruff:ignore[unused-method-parameter]
         """The raw placeholder values, including the Tcl and Tk library paths.
 
         :param creator: the creator of the environment

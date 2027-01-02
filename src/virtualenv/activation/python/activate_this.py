@@ -4,7 +4,7 @@ import runpy runpy.run_path(this_file)
 
 This can be used when you must use an existing Python interpreter, not the virtualenv bin/python.
 
-"""  # ruff:ignore[missing-terminal-punctuation]  # the usage line is code, so the docstring needs no closing sentence
+"""  # ruff:ignore[docstring-summary-without-terminal-punctuation]  # the usage line is code, so the docstring needs no closing sentence
 
 from __future__ import annotations
 

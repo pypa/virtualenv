@@ -44,7 +44,7 @@ class AppDataDisabled(AppData):
         """Do nothing."""
 
     # the no-op store ignores the path, the signature must match the store interface
-    def py_info(self, path: Path) -> ContentStoreNA:  # ruff:ignore[unused-method-argument]
+    def py_info(self, path: Path) -> ContentStoreNA:  # ruff:ignore[unused-method-parameter]
         """Return a store that holds nothing and ignores the path.
 
         :param path: the path the store would be for, ignored
@@ -55,7 +55,7 @@ class AppDataDisabled(AppData):
         return ContentStoreNA()
 
     # the no-op store ignores the distribution, the signature must match the store interface
-    def embed_update_log(self, distribution: str, for_py_version: str) -> ContentStoreNA:  # ruff:ignore[unused-method-argument]
+    def embed_update_log(self, distribution: str, for_py_version: str) -> ContentStoreNA:  # ruff:ignore[unused-method-parameter]
         """Return a store that holds nothing and ignores the distribution.
 
         :param distribution: the distribution name, ignored
@@ -68,8 +68,8 @@ class AppDataDisabled(AppData):
 
     def extract(
         self,
-        path: Path,  # ruff:ignore[unused-method-argument]  # the disabled store cannot read the source
-        to_folder: Path | Callable[[], Path] | None,  # ruff:ignore[unused-method-argument]  # it has no destination
+        path: Path,  # ruff:ignore[unused-method-parameter]  # the disabled store cannot read the source
+        to_folder: Path | Callable[[], Path] | None,  # ruff:ignore[unused-method-parameter]  # it has no destination
     ) -> NoReturn:
         """Refuse to extract, since no app data folder is available.
 
@@ -83,7 +83,7 @@ class AppDataDisabled(AppData):
 
     @contextmanager
     # the no-op store takes no lock, so the path is unused
-    def locked(self, path: Path) -> Generator[None]:  # ruff:ignore[unused-method-argument]
+    def locked(self, path: Path) -> Generator[None]:  # ruff:ignore[unused-method-parameter]
         """Do nothing.
 
         :param path: the path to lock, ignored since no lock is taken
@@ -94,7 +94,7 @@ class AppDataDisabled(AppData):
         yield
 
     # the no-op store never has an image, so the arguments are unused
-    def wheel_image(self, for_py_version: str, name: str) -> NoReturn:  # ruff:ignore[unused-method-argument]
+    def wheel_image(self, for_py_version: str, name: str) -> NoReturn:  # ruff:ignore[unused-method-parameter]
         """Refuse to provide a wheel image, since no app data folder is available.
 
         :param for_py_version: the Python version, ignored

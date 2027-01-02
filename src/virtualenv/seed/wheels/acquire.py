@@ -59,7 +59,7 @@ _DISTRIBUTION_RE: Final[re.Pattern[str]] = re.compile(
 
 
 # the wheel lookup takes each search input separately, as the callers pass them
-def get_wheel(  # ruff:ignore[too-many-arguments]
+def get_wheel(  # ruff:ignore[too-many-parameters]
     distribution: str,
     version: str | None,
     for_py_version: str,
@@ -120,7 +120,7 @@ def get_wheel(  # ruff:ignore[too-many-arguments]
 
 
 # the download takes each input separately, as the callers pass them
-def download_wheel(  # ruff:ignore[too-many-arguments]
+def download_wheel(  # ruff:ignore[too-many-parameters]
     distribution: str,
     version_spec: str | None,
     for_py_version: str,

@@ -15,7 +15,7 @@ _CURRENT: Final[PythonInfo] = PythonInfo.current_system()
 
 
 # session_app_data is requested so the session data is set up before this fixture
-def root(tmp_path_factory, session_app_data):  # ruff:ignore[unused-function-argument]
+def root(tmp_path_factory, session_app_data):  # ruff:ignore[unused-function-parameter]
     return _CURRENT.system_executable
 
 

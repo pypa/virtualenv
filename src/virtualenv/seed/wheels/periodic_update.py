@@ -80,7 +80,7 @@ UPDATE_ABORTED_DELAY: Final[timedelta] = timedelta(hours=1)  # simplint: ignore[
 
 
 # from_bundle passes these inputs through, and the update needs each one
-def periodic_update(  # ruff:ignore[too-many-arguments]
+def periodic_update(  # ruff:ignore[too-many-parameters]
     distribution: str,
     of_version: str | None,
     for_py_version: str,
@@ -135,7 +135,7 @@ def periodic_update(  # ruff:ignore[too-many-arguments]
 
 
 # same inputs as periodic_update, forwarded to trigger_update
-def handle_auto_update(  # ruff:ignore[too-many-arguments]  # simplint: ignore[unexported-public-name]
+def handle_auto_update(  # ruff:ignore[too-many-parameters]  # simplint: ignore[unexported-public-name]
     distribution: str,
     for_py_version: str,
     wheel: Wheel | None,
@@ -159,7 +159,7 @@ def handle_auto_update(  # ruff:ignore[too-many-arguments]  # simplint: ignore[u
     trigger_update(distribution, for_py_version, wheel, search_dirs, app_data, periodic=True, env=env)
 
 
-def trigger_update(  # ruff:ignore[too-many-arguments]  # the background update process needs every input
+def trigger_update(  # ruff:ignore[too-many-parameters]  # the background update process needs every input
     distribution: str,
     for_py_version: str,
     wheel: Wheel | None,
@@ -434,7 +434,7 @@ class NewVersion:  # ruff:ignore[eq-without-hash]
         }
 
     # line 74 passes the minor flag positionally, line 479 passes ci by name
-    def use(self, now: datetime, ignore_grace_period_minor: bool = False, ignore_grace_period_ci: bool = False) -> bool:  # ruff:ignore[boolean-default-value-positional-argument]
+    def use(self, now: datetime, ignore_grace_period_minor: bool = False, ignore_grace_period_ci: bool = False) -> bool:  # ruff:ignore[boolean-positional-parameter-default]
         """Whether the version should be used at the given time, once its grace period has passed.
 
         :param now: the current time
@@ -579,9 +579,9 @@ def _request_pypi_json(url: str, result: SimpleQueue[_PyPIJson | None]) -> None:
             if (content := _fetch_pypi_json(url, context)) is not None:
                 break
     # a failed metadata lookup is logged and treated as unavailable, not raised
-    except Exception as exception:  # ruff:ignore[blind-except]
+    except Exception as exception:  # ruff:ignore[catch-exception-or-base-exception]
         # the log line carries the exception repr, a traceback adds nothing
-        LOGGER.error("failed to access %s because %r", url, exception)  # ruff:ignore[error-instead-of-exception]
+        LOGGER.error("failed to access %s because %r", url, exception)  # ruff:ignore[logging-error-instead-of-exception]
     result.put(content)
 
 
@@ -602,7 +602,7 @@ def _fetch_pypi_json(url: str, context: ssl.SSLContext | None) -> _PyPIJson | No
             return json.load(file_handler)
     except URLError as exception:
         # the log line carries the exception repr, a traceback adds nothing
-        LOGGER.error("failed to access %s because %r", url, exception)  # ruff:ignore[error-instead-of-exception]
+        LOGGER.error("failed to access %s because %r", url, exception)  # ruff:ignore[logging-error-instead-of-exception]
     return None
 
 
@@ -650,9 +650,9 @@ def _run_manual_upgrade(
     try:
         _manual_upgrade_one(app_data, distribution, for_py_version, env)
     # Worker exceptions do not propagate through join(), so record them for the exit status.
-    except Exception as exception:  # ruff:ignore[blind-except]
+    except Exception as exception:  # ruff:ignore[catch-exception-or-base-exception]
         details = getattr(exception, "stderr", None) or ""
-        LOGGER.error(  # ruff: ignore[error-instead-of-exception]  # avoid a worker traceback for update failures
+        LOGGER.error(  # ruff: ignore[logging-error-instead-of-exception]  # avoid a worker traceback for update failures
             "could not upgrade %s for python %s: %s %s", distribution, for_py_version, exception, details
         )
         failed.append(f"{distribution} for python {for_py_version}")
@@ -702,7 +702,7 @@ def _manual_upgrade_one(app_data: AppData, distribution: str, for_py_version: st
 
 
 # the subprocess entry point takes the same six inputs as the generated call
-def do_update(  # ruff:ignore[too-many-arguments]
+def do_update(  # ruff:ignore[too-many-parameters]
     distribution: str,
     for_py_version: str,
     embed_filename: str | None,
@@ -741,7 +741,7 @@ def do_update(  # ruff:ignore[too-many-arguments]
 
 
 # one update pass; the download comes first, then the log bookkeeping records what it found
-def _run_do_update(  # ruff:ignore[too-many-arguments]
+def _run_do_update(  # ruff:ignore[too-many-parameters]
     app_data: str | AppData,
     distribution: str,
     embed_filename: str | None,
@@ -806,7 +806,7 @@ def _run_do_update(  # ruff:ignore[too-many-arguments]
     return versions
 
 
-def _download_newer_versions(  # ruff:ignore[too-many-arguments]  # the download needs every input of the update pass
+def _download_newer_versions(  # ruff:ignore[too-many-parameters]  # the download needs every input of the update pass
     distribution: str,
     for_py_version: str,
     search_dirs: list[Path],
@@ -868,14 +868,14 @@ def release_date_for_wheel_path(dest: Path) -> datetime | None:
             upload_time = content["releases"][wheel.version][0]["upload_time"]  # ty: ignore[not-subscriptable]
             return datetime.strptime(upload_time, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
         # a malformed release record must not abort the update, the error is logged
-        except Exception as exception:  # ruff:ignore[blind-except]
+        except Exception as exception:  # ruff:ignore[catch-exception-or-base-exception]
             # the log line carries the exception repr, a traceback adds nothing
-            LOGGER.error("could not load release date %s because %r", content, exception)  # ruff:ignore[error-instead-of-exception]
+            LOGGER.error("could not load release date %s because %r", content, exception)  # ruff:ignore[logging-error-instead-of-exception]
     return None
 
 
 # The listing request needs the same index environment as the download.
-def _drop_yanked(  # ruff:ignore[too-many-arguments]
+def _drop_yanked(  # ruff:ignore[too-many-parameters]
     distribution: str,
     update_versions: list[NewVersion],
     versions: list[NewVersion],

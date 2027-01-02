@@ -256,7 +256,7 @@ class PipInvoke(BaseEmbed):
             if not interrupts:
                 try:
                     handler(signum, frame)
-                except BaseException as error:  # ruff:ignore[blind-except]  # preserve the caller's signal error
+                except BaseException as error:  # ruff:ignore[catch-exception-or-base-exception]  # preserve the caller's signal error
                     interrupts.append(error)
 
         signal.signal(signal.SIGINT, on_sigint)

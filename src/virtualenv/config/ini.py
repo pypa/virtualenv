@@ -134,7 +134,7 @@ class IniConfig:
             source = "file"
             result = convert(raw_value, as_type, source), source
         # a value that fails conversion reads as unset instead of failing the run
-        except Exception:  # ruff:ignore[blind-except]
+        except Exception:  # ruff:ignore[catch-exception-or-base-exception]
             result = None
         self._cache[cache_key] = result
         return result

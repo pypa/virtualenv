@@ -168,7 +168,7 @@ class Creator(ABC):
 
     @classmethod
     # the base hook takes the interpreter, this creator never reads it
-    def can_create(cls, interpreter: PythonInfo) -> CreatorMeta | bool | None:  # ruff:ignore[unused-class-method-argument]
+    def can_create(cls, interpreter: PythonInfo) -> CreatorMeta | bool | None:  # ruff:ignore[unused-class-method-parameter]
         """Determine if we can create a virtual environment.
 
         :param interpreter: the interpreter in question
@@ -184,11 +184,11 @@ class Creator(ABC):
         cls,
         parser: ArgumentParser,
         # the hook signature is shared by every creator, subclasses read these
-        interpreter: PythonInfo,  # ruff:ignore[unused-class-method-argument]
+        interpreter: PythonInfo,  # ruff:ignore[unused-class-method-parameter]
         # the hook signature is shared by every creator, subclasses read these
-        meta: CreatorMeta,  # ruff:ignore[unused-class-method-argument]
+        meta: CreatorMeta,  # ruff:ignore[unused-class-method-parameter]
         # the hook signature is shared by every creator, subclasses read these
-        app_data: AppData,  # ruff:ignore[unused-class-method-argument]
+        app_data: AppData,  # ruff:ignore[unused-class-method-parameter]
     ) -> None:
         """Add CLI arguments for the creator.
 
@@ -483,7 +483,7 @@ def get_env_debug_info(
     try:
         return _parse_debug_output(code, out, err)
     # a failure to parse the debug output is reported with the raw streams instead
-    except Exception as exception:  # ruff:ignore[blind-except]
+    except Exception as exception:  # ruff:ignore[catch-exception-or-base-exception]
         return {"out": out, "err": err, "returncode": code, "exception": repr(exception)}
 
 
@@ -496,7 +496,7 @@ def _parse_debug_output(code: int, out: str, err: str) -> _DebugInfo:
             raise OSError(err)
         else:
             # any other failure of the debug script has no narrower exception
-            raise Exception(err)  # ruff:ignore[raise-vanilla-class]
+            raise Exception(err)  # ruff:ignore[raise-exception-or-base-exception]
     else:
         result = json.loads(out)
     if err:

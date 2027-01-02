@@ -46,7 +46,7 @@ class Session:
     """
 
     # the session keeps each component of a creation as its own argument
-    def __init__(  # ruff:ignore[too-many-arguments]
+    def __init__(  # ruff:ignore[too-many-parameters]
         self,
         verbosity: int,
         app_data: AppData,

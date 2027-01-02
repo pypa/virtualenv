@@ -253,7 +253,7 @@ def test_batch_skips_changed_paths(
     ],
 )
 # the parametrize fields are passed as separate arguments
-def test_batch_path_round_trip(  # ruff:ignore[too-many-arguments]
+def test_batch_path_round_trip(  # ruff:ignore[too-many-parameters]
     tmp_path: Path, name: str, delayed: str, set_prompt: str, prompt: str, path_source: str
 ) -> None:
     creator: Final[Creator] = session_via_cli([str(tmp_path / name), "--no-seed"], setup_logging=False).creator
@@ -453,7 +453,7 @@ def test_batch_output(activation_tester_class, activation_tester, tmp_path) -> N
             return string
 
         # the base tester calls assert_output with tmp_path, this check does not use it
-        def assert_output(self, out, raw, tmp_path) -> None:  # ruff:ignore[unused-method-argument]
+        def assert_output(self, out, raw, tmp_path) -> None:  # ruff:ignore[unused-method-parameter]
             assert out[0] == "ECHO is on.", raw
 
         def print_prompt(self) -> str:

@@ -48,7 +48,7 @@ def cli_run(
     args: Sequence[str],
     options: VirtualEnvOptions | None = None,
     # setup_logging keeps its default for existing callers
-    setup_logging: bool = True,  # ruff:ignore[boolean-default-value-positional-argument]
+    setup_logging: bool = True,  # ruff:ignore[boolean-positional-parameter-default]
     env: Mapping[str, str] | None = None,
 ) -> Session:
     """Create a virtual environment given some command line interface arguments.
@@ -73,7 +73,7 @@ def session_via_cli(
     args: Sequence[str],
     options: VirtualEnvOptions | None = None,
     # setup_logging keeps its default for existing callers
-    setup_logging: bool = True,  # ruff:ignore[boolean-default-value-positional-argument]
+    setup_logging: bool = True,  # ruff:ignore[boolean-positional-parameter-default]
     env: Mapping[str, str] | None = None,
 ) -> Session:
     """Create a virtualenv session, the same as cli_run but without performing the creation.
@@ -120,7 +120,7 @@ def build_parser(
     args: Sequence[str] | None = None,
     options: VirtualEnvOptions | None = None,
     # setup_logging keeps its default for existing callers
-    setup_logging: bool = True,  # ruff:ignore[boolean-default-value-positional-argument]
+    setup_logging: bool = True,  # ruff:ignore[boolean-positional-parameter-default]
     env: Mapping[str, str] | None = None,
 ) -> tuple[VirtualEnvConfigParser, list[ComponentBuilder]]:
     """Build the command line parser, with the options and the component options of every plugin.

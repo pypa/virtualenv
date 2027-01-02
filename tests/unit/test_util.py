@@ -1284,7 +1284,7 @@ def test_reentrant_file_lock_is_thread_safe(tmp_path) -> None:
             try:
                 task.result()
             # every failed task's traceback is collected, one bad task must not stop the loop
-            except Exception:  # ruff:ignore[blind-except, try-except-in-loop]
+            except Exception:  # ruff:ignore[catch-exception-or-base-exception, try-except-in-loop]
                 pytest.fail(traceback.format_exc())
 
 
@@ -1651,7 +1651,7 @@ def test_cache_dir_migration_symlink_app_data_survives_migration(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     # the flag is parametrized to run the case twice, the body does not read it
-    symlink_flag: bool,  # ruff:ignore[unused-function-argument]
+    symlink_flag: bool,  # ruff:ignore[unused-function-parameter]
 ) -> None:
     old_dir = str(tmp_path / "old-data")
     new_dir = str(tmp_path / "new-cache")
