@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 from os.path import commonpath
 from typing import Any
 
-from virtualenv.util.path import safe_delete, write_file
+from virtualenv.util.path import clear_dir, write_file
 from virtualenv.util.subprocess import LogCmd, run_cmd
 from virtualenv.util.text import collapse_line_boundaries
 from virtualenv.version import __version__
@@ -71,7 +71,7 @@ class Creator(ABC):
     """A class that given a python Interpreter creates a virtual environment.
 
     :var dest: the directory the virtual environment is created in
-    :var clear: ``True`` to delete the destination directory before creating the environment
+    :var clear: ``True`` to delete everything inside the destination directory before creating the environment
     :var no_vcs_ignore: ``True`` to skip writing the VCS ignore file into the destination
     :var venv_redirect: ``True`` to always write the ``.venv`` redirect file, ``False`` to never write it, ``None`` to
         write it only beside a project folder that has no ``.venv`` yet
@@ -228,7 +228,7 @@ class Creator(ABC):
             "--clear",
             dest="clear",
             action="store_true",
-            help="remove the destination directory if exist before starting (will overwrite files otherwise)",
+            help="delete everything inside the destination directory before starting (will overwrite files otherwise)",
             default=False,
         )
         parser.add_argument(
@@ -345,15 +345,15 @@ class Creator(ABC):
     def run(self) -> None:
         """Create the environment and write its metadata, ignore file and ``.venv`` redirect.
 
-        Delete the destination first when it exists and clearing was requested.
+        Delete everything inside the destination first when it exists and clearing was requested.
 
         """
         # The stdlib creator and --clear can modify the destination before the final configuration is written.
         self.set_pyenv_cfg()
         self.pyenv_cfg.serialize()
         if self.dest.exists() and self.clear:
-            LOGGER.debug("delete %s", self.dest)
-            safe_delete(self.dest)
+            LOGGER.debug("clear %s", self.dest)
+            clear_dir(self.dest)
         self.create()
         self.add_cachedir_tag()
         self.set_pyenv_cfg()

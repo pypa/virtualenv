@@ -10,6 +10,7 @@ import os
 
 from ._permission import make_exe, make_tree_read_only, owner_executable_mode, set_tree
 from ._sync import (
+    clear_dir,
     copy,
     ensure_dir,
     ensure_within,
@@ -36,6 +37,7 @@ def expand_home(value: str) -> str:
 
 
 __all__ = [
+    "clear_dir",
     "copy",
     "ensure_dir",
     "ensure_within",
