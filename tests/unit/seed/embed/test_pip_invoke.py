@@ -428,7 +428,8 @@ def _interrupt_pip_seed_after_child_exit(tmp_path: Path, mocker: MockerFixture) 
             process.child.wait()
 
 
-def test_pip_reseed_reports_missing_wheel(tmp_path: Path) -> None:
+def test_pip_reseed_reports_missing_wheel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PIP_NO_INDEX", "1")
     with pytest.raises(RuntimeError, match="could not get wheel for distribution pip"):
         cli_run([str(tmp_path / "env"), "--seeder", "pip", "--pip", "99.1234", "--no-download", "--no-periodic-update"])
 
@@ -623,8 +624,12 @@ def test_pip_invoke_runs_pip_for_environment_python(tmp_path: Path, mocker: Mock
     assert Path(process.call_args.kwargs["env"]["VIRTUALENV_PIP_WHEEL"]).name == get_embed_wheel("pip", target).name
 
 
-def test_pip_invoke_reports_unavailable_wheel(tmp_path: Path) -> None:
-    with pytest.raises(RuntimeError, match="could not get wheel for distribution pip"):
+def test_pip_invoke_reports_unavailable_wheel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PIP_NO_INDEX", "1")
+    with pytest.raises(
+        RuntimeError,
+        match=r"could not get wheel for distribution pip version 0\.0\.0, pip download exit code 1\n(.*\n)*.*pip==0\.0\.0",
+    ):
         cli_run([
             str(tmp_path / "env"),
             "--seeder",
@@ -634,6 +639,37 @@ def test_pip_invoke_reports_unavailable_wheel(tmp_path: Path) -> None:
             "--no-download",
             "--no-periodic-update",
         ])
+
+
+@pytest.mark.usefixtures("_no_coverage")
+@pytest.mark.parametrize("flags", [pytest.param([], id="default"), pytest.param(["--no-download"], id="no-download")])
+def test_pip_invoke_downloads_missing_pinned_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flags: list[str]
+) -> None:
+    project: Final[Path] = tmp_path / "simple" / "pip"
+    project.mkdir(parents=True)
+    wheel: Final[Path] = project / "pip-99.0-py3-none-any.whl"
+    with ZipFile(wheel, "w") as archive:
+        archive.writestr("pip-99.0.dist-info/METADATA", "Metadata-Version: 2.1\nName: pip\nVersion: 99.0\n")
+        archive.writestr("pip-99.0.dist-info/WHEEL", "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+        archive.writestr("pip-99.0.dist-info/RECORD", "")
+    (project / "index.html").write_text(f'<a href="{wheel.name}">{wheel.name}</a>', encoding="utf-8")
+    monkeypatch.setenv("PIP_INDEX_URL", project.parent.as_uri())
+
+    session: Final[Session] = cli_run([
+        str(tmp_path / "env"),
+        "--app-data",
+        str(tmp_path / "cache"),
+        "--seeder",
+        "pip",
+        "--pip",
+        "99.0",
+        "--no-setuptools",
+        "--no-periodic-update",
+        *flags,
+    ])
+
+    assert [path.name for path in session.creator.purelib.glob("pip-*")] == ["pip-99.0.dist-info"]
 
 
 @pytest.mark.usefixtures("_no_coverage")
