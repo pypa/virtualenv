@@ -2,51 +2,51 @@
   "fish": {
     "assets": {
       "Linux": {
-        "name": "fish-4.9.3-linux-x86_64.tar.xz",
-        "sha256": "8f643d10ad1abb0ef7072764c01ceb5cf61b2d373fda400cf60f0bad69b7e095"
+        "name": "fish-4.10.0-linux-x86_64.tar.xz",
+        "sha256": "94536e26ee0edfc849ca6fa51dd43250365d3f26f17340a1d54af1749c8ffae6"
       },
       "macOS": {
-        "name": "fish-4.9.3.pkg",
-        "sha256": "fb489929e25e66b8c026a1da8935f68f828134e115a1706f360ed73149b843a9"
+        "name": "fish-4.10.0.pkg",
+        "sha256": "079c9d7b691e316472223af0be9cbb3916aea29d8edba3bdb8fda0f9f51fe21b"
       }
     },
-    "tag": "4.9.3"
+    "tag": "4.10.0"
   },
   "mermaid": {
-    "version": "12.4.1"
+    "version": "13.0.0"
   },
   "nushell": {
     "assets": {
       "Linux": {
-        "name": "nu-0.117.0-x86_64-unknown-linux-gnu.tar.gz",
-        "sha256": "33b907da92b0e80bd10fea9fa0e8a1624cabfebd89ee2568e365da3c492ffc68"
+        "name": "nu-0.118.0-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "914a5c3ba77a5c9395400247fd132de523b94026c16ff26921434a7ecd67c010"
       },
       "Windows": {
-        "name": "nu-0.117.0-x86_64-pc-windows-msvc.zip",
-        "sha256": "8a135f25d3f22f1542107eb117e94628af35ce65402cbc098bfb26914227d3b2"
+        "name": "nu-0.118.0-x86_64-pc-windows-msvc.zip",
+        "sha256": "6ba22579b3c2c9a4a7754b195f83469b2dc2106642f5cc9d880d26300a8978b0"
       },
       "macOS": {
-        "name": "nu-0.117.0-aarch64-apple-darwin.tar.gz",
-        "sha256": "1d0e642ef3bff22113a82749a0fa24a0126f4fea0db46a5909e56e94a4b57527"
+        "name": "nu-0.118.0-aarch64-apple-darwin.tar.gz",
+        "sha256": "c5068c9eb4f4d78504ac8acf5899655964db42ee6aa443256970bf02e89a046c"
       }
     },
-    "tag": "0.117.0"
+    "tag": "0.118.0"
   },
   "rustpython": {
     "assets": {
       "Linux": {
         "name": "rustpython-release-Linux-x86_64-unknown-linux-gnu",
-        "sha256": "f1a72ad76c06a4841ec21a939a5aab8c2b2cdd898d3b14f4f236e1a42f0daa8a"
+        "sha256": "c30687fbc581db077f1d415445d73093eda196c1ff3403996fa600be280cafed"
       },
       "Windows": {
         "name": "rustpython-release-Windows-x86_64-pc-windows-msvc.exe",
-        "sha256": "39bde4df6ba39b5e95901574cd076f52439e2eab7c857a82526760517b867c01"
+        "sha256": "00f02c10888abe9e04a39f81901dda66971f02ba144ceafedb398414fdb7b674"
       },
       "macOS": {
         "name": "rustpython-release-macOS-aarch64-apple-darwin",
-        "sha256": "50775205c037cb3ce9f223736fbbb76aed829f4e0fea760bc30b32d49e2c9452"
+        "sha256": "40fdc266ca43175e88c7eb700ca671a3f1cc876d9596a2a1412914f0a2334c9e"
       }
     },
-    "tag": "2026-12-14-main-112"
+    "tag": "2026-12-28-main-114"
   }
 }
