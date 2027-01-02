@@ -44,7 +44,6 @@ from virtualenv.seed.wheels.periodic_update import (
     trigger_update,
     verify_wheel_digest,
 )
-from virtualenv.util.subprocess import CREATE_NO_WINDOW
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -949,7 +948,7 @@ _UPDATE_YES: Final[MappingProxyType[str, UpdateLog]] = MappingProxyType({
 
 
 _DETACHED_KWARGS: Final[dict[str, int | None]] = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL} | (
-    {"creationflags": CREATE_NO_WINDOW} if sys.platform == "win32" else {}
+    {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
 )
 _INLINE_KWARGS: Final[dict[str, int | None]] = {"stdout": None, "stderr": None}
 

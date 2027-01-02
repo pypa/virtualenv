@@ -38,7 +38,7 @@ from virtualenv.util.path import (
     symlink,
     write_file,
 )
-from virtualenv.util.subprocess import LogCmd, run_cmd
+from virtualenv.util.subprocess import CREATE_NO_WINDOW, LogCmd, run_cmd
 
 if os.name == "nt":
     from ctypes import wintypes
@@ -966,6 +966,26 @@ def test_run_fail(tmp_path) -> None:
     assert err
     assert not out
     assert code
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="console windows are specific to Windows")
+def test_create_no_window_hides_the_console() -> None:
+    child: Final[str] = "import ctypes; print(ctypes.windll.kernel32.GetConsoleWindow())"
+    parent: Final[str] = (
+        "import subprocess, sys; "
+        f"subprocess.run([sys.executable, '-c', {child!r}], creationflags={CREATE_NO_WINDOW}, "
+        "stdout=sys.stdout, check=True)"
+    )
+    result: Final[subprocess.CompletedProcess[str]] = subprocess.run(
+        [sys.executable, "-c", parent],
+        # a parent without a console, such as an IDE, makes Windows open one for a console child
+        creationflags=subprocess.DETACHED_PROCESS,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+    assert (result.returncode, result.stdout.strip(), result.stderr) == (0, "0", "")
 
 
 def test_run_cmd_keeps_output_that_is_not_utf8() -> None:

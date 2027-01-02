@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 #: Process creation flag that hides the console window on Windows.
-CREATE_NO_WINDOW: Final[int] = 0x80000000
+CREATE_NO_WINDOW: Final[int] = 0x08000000
 
 
 class LogCmd:
