@@ -78,7 +78,7 @@ class PipInstall(ABC):
 
         """
         dist_info: Final[Path] = self._find_dist_info(self._image_dir)
-        self._uninstall_previous_version(dist_info)
+        self.uninstall_previous_versions(self._creator, dist_info.stem.split("-")[0])
         # sync image
         for filename in self._image_dir.iterdir():
             self._sync(filename, self._creator.purelib / filename.name)
@@ -99,12 +99,22 @@ class PipInstall(ABC):
         msg = f"no .dist-info at {folder}, has {', '.join(files)}"
         raise RuntimeError(msg)
 
-    def _uninstall_previous_version(self, dist_info: Path) -> None:
-        dist_name = dist_info.stem.split("-")[0]
-        in_folders = chain.from_iterable([i.iterdir() for i in (self._creator.purelib, self._creator.platlib)])
-        paths = (p for p in in_folders if p.stem.split("-")[0] == dist_name and p.suffix == ".dist-info" and p.is_dir())
-        if (existing_dist := next(paths, None)) is not None:
-            self._uninstall_dist(existing_dist, self._creator.dest)
+    @staticmethod
+    def uninstall_previous_versions(creator: Creator, dist_name: str) -> None:
+        """Remove every version of a seed package that a reused environment already holds.
+
+        :param creator: the creator of the environment
+        :param dist_name: the distribution name, as spelled in the name of its ``.dist-info`` folder
+
+        """
+        in_folders = chain.from_iterable(folder.iterdir() for folder in {creator.purelib, creator.platlib})
+        previous: Final[list[Path]] = [
+            path
+            for path in in_folders
+            if path.stem.split("-")[0] == dist_name and path.suffix == ".dist-info" and path.is_dir()
+        ]
+        for dist in previous:
+            PipInstall._uninstall_dist(dist, creator.dest)
 
     @staticmethod
     def _uninstall_dist(dist: Path, env_dir: Path) -> None:

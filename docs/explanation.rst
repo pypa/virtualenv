@@ -376,6 +376,9 @@ within the environment. The seed packages are:
 - ``pip`` - The package installer for Python (always installed).
 - ``setuptools`` - Package development and installation library (disabled by default on Python 3.12+).
 
+When you run virtualenv again on an existing environment, it uninstalls the versions of the seed packages already there
+before it installs the selected ones. Other packages stay.
+
 virtualenv supports two seeding methods with dramatically different performance characteristics:
 
 **pip seeder**
