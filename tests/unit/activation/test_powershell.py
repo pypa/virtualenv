@@ -89,6 +89,7 @@ def test_powershell_restores_pydoc(
         pytest.param("python -c 'pass'", "True 0", id="success"),
     ],
 )
+@pytest.mark.usefixtures("_no_coverage")
 def test_powershell_prompt_sees_command_status(tmp_path: Path, powershell: str, command: str, expected: str) -> None:
     session: Final[Session] = cli_run(["--no-seed", "--activators", "powershell", str(tmp_path / "env")])
     driver: Final[Path] = tmp_path / "status.ps1"
