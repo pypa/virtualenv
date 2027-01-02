@@ -459,7 +459,8 @@ Both seeding methods require wheel files for the seed packages. virtualenv acqui
 
 **PyPI download**
     If no suitable wheel is found in the above locations, or if the ``--download`` flag is set, virtualenv will use pip
-    to download the latest compatible version from PyPI.
+    to download the latest compatible version from PyPI. The download ignores pip's ``require-virtualenv`` setting, as
+    it installs nothing.
 
 Pinned versions use `PEP 440 equality
 <https://packaging.python.org/en/latest/specifications/version-specifiers/#version-matching>`_ when selecting bundled,

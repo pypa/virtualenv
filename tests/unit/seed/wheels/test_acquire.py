@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Final
 from zipfile import ZipFile
 
 import pytest
+from python_discovery import PythonInfo
 
 from virtualenv.app_data import AppDataDiskFolder, make_app_data
 from virtualenv.seed.wheels.acquire import PIP_RUN, download_wheel, get_wheel, pip_wheel_env_run
@@ -160,6 +161,35 @@ def test_download_wheel_skips_local_pip_module(
     mocker.patch("virtualenv.seed.wheels.acquire.verify_wheel_digest", autospec=True)
     embedded: Final[Wheel | None] = get_embed_wheel("pip", for_py_version)
     env: Final[dict[str, str]] = {**os.environ, "PIP_NO_INDEX": "1", "PIP_FIND_LINKS": BUNDLE_FOLDER.as_uri()}
+
+    result: Final[Wheel] = download_wheel(
+        "pip", f"=={embedded.version}", for_py_version, [], session_app_data, tmp_path / "house", env
+    )
+
+    assert result.path == tmp_path / "house" / embedded.name
+
+
+def test_download_wheel_ignores_require_virtualenv(
+    mocker: MockerFixture,
+    for_py_version: str,
+    session_app_data: AppDataDiskFolder,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mocker.patch("virtualenv.seed.wheels.acquire.verify_wheel_digest", autospec=True)
+    # The tests run inside a virtual environment, where pip accepts the setting; sys._base_executable still points
+    # into it on CPython 3.10 and PyPy.
+    monkeypatch.setattr(sys, "executable", PythonInfo.current_system().system_executable)
+    config_file: Final[Path] = tmp_path / "pip.conf"
+    config_file.write_text("[global]\nrequire-virtualenv = true\n", encoding="utf-8")
+    embedded: Final[Wheel | None] = get_embed_wheel("pip", for_py_version)
+    env: Final[dict[str, str]] = {
+        **os.environ,
+        "PIP_CONFIG_FILE": str(config_file),
+        "PIP_REQUIRE_VIRTUALENV": "1",
+        "PIP_NO_INDEX": "1",
+        "PIP_FIND_LINKS": BUNDLE_FOLDER.as_uri(),
+    }
 
     result: Final[Wheel] = download_wheel(
         "pip", f"=={embedded.version}", for_py_version, [], session_app_data, tmp_path / "house", env
