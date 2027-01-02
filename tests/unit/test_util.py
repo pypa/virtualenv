@@ -971,7 +971,6 @@ def test_run_fail(tmp_path) -> None:
 @pytest.mark.skipif(sys.platform != "win32", reason="console windows are specific to Windows")
 def test_create_no_window_hides_the_console() -> None:
     child: Final[str] = "import ctypes; print(ctypes.windll.kernel32.GetConsoleWindow())"
-    # a parent without a console, such as an IDE, makes Windows open one for a console child
     parent: Final[str] = (
         "import subprocess, sys; "
         f"subprocess.run([sys.executable, '-c', {child!r}], creationflags={CREATE_NO_WINDOW}, "
@@ -979,9 +978,9 @@ def test_create_no_window_hides_the_console() -> None:
     )
     result: Final[subprocess.CompletedProcess[str]] = subprocess.run(
         [sys.executable, "-c", parent],
+        # a parent without a console, such as an IDE, makes Windows open one for a console child
         creationflags=subprocess.DETACHED_PROCESS,
         capture_output=True,
-        text=True,
         encoding="utf-8",
         timeout=60,
         check=False,
