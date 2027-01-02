@@ -81,6 +81,43 @@ def test_powershell_restores_pydoc(
 
 
 @pytest.mark.parametrize("powershell", _POWERSHELLS)
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        pytest.param("python -c 'raise SystemExit(3)'", "False 3", id="failed-native"),
+        pytest.param("Get-Item missing -ErrorAction Ignore", "False 0", id="failed-cmdlet"),
+        pytest.param("python -c 'pass'", "True 0", id="success"),
+    ],
+)
+@pytest.mark.usefixtures("_no_coverage")
+def test_powershell_prompt_sees_command_status(tmp_path: Path, powershell: str, command: str, expected: str) -> None:
+    session: Final[Session] = cli_run(["--no-seed", "--activators", "powershell", str(tmp_path / "env")])
+    driver: Final[Path] = tmp_path / "status.ps1"
+    driver.write_text(
+        "\n".join([
+            "$ErrorActionPreference = 'Stop'",
+            "$global:LASTEXITCODE = 0",
+            'function global:prompt { "$? $LASTEXITCODE" }',
+            f". {PowerShellActivator.quote(str(session.creator.bin_dir / 'activate.ps1'))}",
+            "$Error.Clear()",
+            command,
+            "prompt",
+            "Write-Output $Error.Count",
+        ]),
+        encoding="utf-8-sig",
+    )
+    result: Final[subprocess.CompletedProcess[str]] = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(driver)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+        check=False,
+    )
+    assert (result.returncode, result.stdout.splitlines(), result.stderr) == (0, [f"(env) {expected}", "0"], "")
+
+
+@pytest.mark.parametrize("powershell", _POWERSHELLS)
 def test_powershell_clears_pythonhome(tmp_path: Path, powershell: str) -> None:
     session = cli_run(["--no-seed", "--activators", "powershell", str(tmp_path / "env")])
     inherited = str(tmp_path / "missing-pythonhome")
