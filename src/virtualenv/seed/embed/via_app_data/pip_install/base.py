@@ -438,10 +438,11 @@ def needs_shell_shebang(executable: str) -> bool:
 
     :param executable: the interpreter path written in the shebang
 
-    :returns: whether the path contains whitespace, quotes, or backslashes
+    :returns: whether the path contains whitespace, quotes, backslashes, or ``#``
 
     """
-    return any(character in executable for character in " \t\n\v\f\r'\"\\")
+    # the macOS kernel ends the interpreter path at #
+    return any(character in executable for character in " \t\n\v\f\r'\"\\#")
 
 
 def encodes_as_utf8(path: str) -> bool:
