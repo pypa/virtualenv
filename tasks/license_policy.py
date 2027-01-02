@@ -13,6 +13,7 @@ ALLOWED_LICENSES: Final[frozenset[str]] = frozenset({
     "ISC",
     "MIT",
     "PSF-2.0",
+    "Python-2.0.1",
     "Unlicense",
 })
 
