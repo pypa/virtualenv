@@ -102,7 +102,7 @@ def test_fish_child_shell_keeps_its_path(tmp_path: Path) -> None:
         timeout=60,
         check=False,
     )
-    assert (result.stdout, result.stderr) == (f"{child.bin_dir} /child {parent.bin_dir}\n", "")
+    assert (result.returncode, result.stdout, result.stderr) == (0, f"{child.bin_dir} /child {parent.bin_dir}\n", "")
 
 
 @pytest.mark.skipif(IS_WIN or _FISH is None, reason="fish is required")
@@ -127,7 +127,7 @@ def test_fish_switching_environments_restores_path(tmp_path: Path) -> None:
         timeout=60,
         check=False,
     )
-    assert (result.stdout, result.stderr) == ("1\n0\n", "")
+    assert (result.returncode, result.stdout, result.stderr) == (0, "1\n0\n", "")
 
 
 @pytest.mark.skipif(IS_WIN or _FISH is None, reason="fish is required")
